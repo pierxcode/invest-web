@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next"
 import { COMPANIES } from "@/lib/companies"
+import { COMPARISONS, compareSlug } from "@/lib/comparisons"
 import { INDUSTRIES } from "@/lib/industries"
 import { LESSONS } from "@/lib/lessons"
 
@@ -27,6 +28,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }
   for (const c of COMPANIES) {
     out.push({ url: `${BASE}/stocks/${c.symbol}`, lastModified: now, changeFrequency: "daily", priority: 0.9 })
+  }
+  for (const c of COMPARISONS) {
+    out.push({ url: `${BASE}/compare/${compareSlug(c.a, c.b)}`, lastModified: now, changeFrequency: "weekly", priority: 0.7 })
   }
   for (const i of INDUSTRIES) {
     out.push({ url: `${BASE}/market/sectors/${i.slug}`, lastModified: now, changeFrequency: "weekly", priority: 0.6 })

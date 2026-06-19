@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { ExternalLink, Users, BarChart3, ChevronRight } from 'lucide-react'
@@ -9,7 +10,14 @@ import { getFinancials } from '@/lib/financials'
 import { getPopular } from '@/lib/market'
 import { getTickerNews, timeAgo } from '@/lib/news'
 import { computeRating } from '@/lib/rating'
+import { COMPANIES } from '@/lib/companies'
+import { COMPARISONS, compareSlug } from '@/lib/comparisons'
 import { RatingCard } from './RatingCard'
+
+// Pre-render the top-100 companies; any other ticker renders on demand (ISR).
+export function generateStaticParams() {
+  return COMPANIES.map((c) => ({ symbol: c.symbol }))
+}
 import StockChart from './StockChart'
 import BuyPanel from './BuyPanel'
 import WatchButton from './WatchButton'
@@ -134,15 +142,17 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { symbol: raw } = await params
   const symbol = raw.toUpperCase()
   const details = await getTickerDetails(symbol)
-  if (!details) return { title: 'Stock Not Found' }
+  const company = COMPANIES.find((c) => c.symbol === symbol)
+  const name = details?.name ?? company?.name
+  if (!name) return { title: 'Stock Not Found' }
   const canonical = `https://stocksimulator.io/stocks/${symbol}`
-  const title = `${details.name} (${symbol}) Stock — Price, Forecast & How to Trade | Invest`
-  const description = `Is ${symbol} a buy? See ${details.name}'s live price, chart, financials, and Invest's Buy/Hold/Sell signal — and practice trading ${symbol} risk-free with €1,000,000 in virtual cash.`
+  const title = `${name} (${symbol}) Stock — Price, Forecast & How to Trade | Invest`
+  const description = `Is ${symbol} a buy? See ${name}'s live price, chart, financials, and Invest's Buy/Hold/Sell signal — and practice trading ${symbol} risk-free with €1,000,000 in virtual cash.`
   return {
     title,
     description,
     alternates: { canonical },
-    openGraph: { title: `${symbol} · ${details.name} | Invest`, description, type: 'website', url: canonical },
+    openGraph: { title: `${symbol} · ${name} | Invest`, description, type: 'website', url: canonical },
     twitter: { card: 'summary_large_image', title, description },
   }
 }
@@ -153,7 +163,7 @@ export default async function StockPage({ params }: PageProps) {
   const { symbol: raw } = await params
   const symbol = raw.toUpperCase()
 
-  const [details, prevClose, candles, history, livePrice, financials, popular, news] = await Promise.all([
+  const [detailsRaw, prevClose, candles, history, livePrice, financials, popular, news] = await Promise.all([
     getTickerDetails(symbol),
     getPrevClose(symbol),
     getCandles(symbol),
@@ -163,6 +173,13 @@ export default async function StockPage({ params }: PageProps) {
     getPopular(),
     getTickerNews(symbol, 5),
   ])
+
+  // Resilient fallback: for a known top-100 company, render with the curated
+  // name/market-cap even if the live API hiccups (so a rate-limited build or a
+  // transient outage never bakes in a 404). Unknown symbols still 404.
+  const company = COMPANIES.find((c) => c.symbol === symbol)
+  const details: TickerDetails | null =
+    detailsRaw ?? (company ? { ticker: symbol, name: company.name, market_cap: company.cap * 1e9 } : null)
 
   if (!details) notFound()
 
@@ -286,6 +303,17 @@ export default async function StockPage({ params }: PageProps) {
   }
 
   const relatedStocks = popular.filter((s) => s.symbol !== symbol).slice(0, 6)
+
+  // Head-to-head comparison links: curated comparisons featuring this ticker,
+  // then filled out with same-sector peers from the company list.
+  const sector = COMPANIES.find((c) => c.symbol === symbol)?.sector
+  const curatedPeers = COMPARISONS
+    .filter((c) => c.a === symbol || c.b === symbol)
+    .map((c) => (c.a === symbol ? c.b : c.a))
+  const sectorPeers = sector
+    ? COMPANIES.filter((c) => c.sector === sector && c.symbol !== symbol).map((c) => c.symbol)
+    : []
+  const comparePeers = Array.from(new Set([...curatedPeers, ...sectorPeers])).slice(0, 5)
 
   // Identity block (passed into the client chart so it sits beside the price).
   const identity = (
@@ -577,6 +605,26 @@ export default async function StockPage({ params }: PageProps) {
                   <div className="grid items-stretch gap-3 sm:grid-cols-2">
                     {relatedStocks.map((s) => (
                       <StockCard key={s.symbol} s={s} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Compare head-to-head */}
+              {comparePeers.length > 0 && (
+                <div>
+                  <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                    Compare {symbol} with peers
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {comparePeers.map((peer) => (
+                      <Link
+                        key={peer}
+                        href={`/compare/${compareSlug(symbol, peer)}`}
+                        className="rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-zinc-700 hover:text-foreground"
+                      >
+                        {symbol} vs {peer}
+                      </Link>
                     ))}
                   </div>
                 </div>
