@@ -34,12 +34,25 @@ export interface Account {
   createdAt: number
 }
 
+export interface Order {
+  id: string
+  symbol: string
+  name: string
+  side: "buy" | "sell"
+  quantity: number
+  limitPrice: number
+  status: "open" | "filled" | "canceled"
+  createdAt: number
+  filledAt?: number
+}
+
 interface State {
   account: Account | null
   cash: number
   positions: Position[]
   transactions: Transaction[]
   watchlist: string[]
+  orders: Order[]
 }
 
 type TradeResult = { ok: true } | { ok: false; error: string }
@@ -51,17 +64,78 @@ interface Ctx extends State {
   rename: (username: string) => void
   buy: (symbol: string, name: string, quantity: number, price: number, exchange?: string) => TradeResult
   sell: (symbol: string, quantity: number, price: number) => TradeResult
+  placeOrder: (side: "buy" | "sell", symbol: string, name: string, quantity: number, limitPrice: number) => TradeResult
+  cancelOrder: (id: string) => void
+  fillOrders: (prices: Record<string, number>) => void
   positionFor: (symbol: string) => Position | undefined
   toggleWatch: (symbol: string) => void
   reset: () => void
 }
 
-const EMPTY: State = { account: null, cash: STARTING_BALANCE, positions: [], transactions: [], watchlist: [] }
+const EMPTY: State = { account: null, cash: STARTING_BALANCE, positions: [], transactions: [], watchlist: [], orders: [] }
 
 const PortfolioContext = createContext<Ctx | null>(null)
 
 function uid() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
+}
+
+// Execute any open limit orders whose condition is met by `prices`. Buy fills
+// when price ≤ limit, sell when price ≥ limit; fills at the limit price. Orders
+// that can't be afforded / lack shares are canceled. Pure on State.
+function applyFills(s: State, prices: Record<string, number>): State {
+  if (!s.orders.some((o) => o.status === "open")) return s
+  let cash = s.cash
+  const positions = s.positions.map((p) => ({ ...p }))
+  let transactions = s.transactions
+  let changed = false
+  const orders = s.orders.map((o) => {
+    if (o.status !== "open") return o
+    const price = prices[o.symbol]
+    if (price == null) return o
+    const meets = o.side === "buy" ? price <= o.limitPrice : price >= o.limitPrice
+    if (!meets) return o
+    if (o.side === "buy") {
+      const cost = o.quantity * o.limitPrice
+      if (cost > cash) {
+        changed = true
+        return { ...o, status: "canceled" as const }
+      }
+      const i = positions.findIndex((p) => p.symbol === o.symbol)
+      if (i >= 0) {
+        const p = positions[i]
+        const tq = p.quantity + o.quantity
+        positions[i] = { ...p, quantity: tq, averageCost: (p.quantity * p.averageCost + cost) / tq }
+      } else {
+        positions.push({ symbol: o.symbol, name: o.name, quantity: o.quantity, averageCost: o.limitPrice })
+      }
+      cash -= cost
+      transactions = [
+        { id: uid(), symbol: o.symbol, name: o.name, type: "buy", quantity: o.quantity, price: o.limitPrice, total: cost, executedAt: Date.now() },
+        ...transactions,
+      ]
+      changed = true
+      return { ...o, status: "filled" as const, filledAt: Date.now() }
+    } else {
+      const i = positions.findIndex((p) => p.symbol === o.symbol)
+      if (i < 0 || positions[i].quantity < o.quantity) {
+        changed = true
+        return { ...o, status: "canceled" as const }
+      }
+      const p = positions[i]
+      const proceeds = o.quantity * o.limitPrice
+      if (p.quantity - o.quantity <= 1e-9) positions.splice(i, 1)
+      else positions[i] = { ...p, quantity: p.quantity - o.quantity }
+      cash += proceeds
+      transactions = [
+        { id: uid(), symbol: o.symbol, name: o.name, type: "sell", quantity: o.quantity, price: o.limitPrice, total: proceeds, executedAt: Date.now() },
+        ...transactions,
+      ]
+      changed = true
+      return { ...o, status: "filled" as const, filledAt: Date.now() }
+    }
+  })
+  return changed ? { ...s, cash, positions, transactions, orders } : s
 }
 
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
@@ -96,6 +170,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       positions: [],
       transactions: [],
       watchlist: [],
+      orders: [],
     })
   }, [])
 
@@ -169,6 +244,32 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     return result
   }, [])
 
+  const placeOrder = useCallback<Ctx["placeOrder"]>((side, symbol, name, quantity, limitPrice) => {
+    if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
+    if (limitPrice <= 0) return { ok: false, error: "Enter a limit price." }
+    const order: Order = {
+      id: uid(),
+      symbol,
+      name,
+      side,
+      quantity,
+      limitPrice,
+      status: "open",
+      createdAt: Date.now(),
+    }
+    // Fill immediately if already in range, otherwise leave it resting.
+    setState((s) => ({ ...s, orders: [order, ...s.orders] }))
+    return { ok: true }
+  }, [])
+
+  const cancelOrder = useCallback((id: string) => {
+    setState((s) => ({ ...s, orders: s.orders.map((o) => (o.id === id && o.status === "open" ? { ...o, status: "canceled" } : o)) }))
+  }, [])
+
+  const fillOrders = useCallback((prices: Record<string, number>) => {
+    setState((s) => applyFills(s, prices))
+  }, [])
+
   const positionFor = useCallback((symbol: string) => state.positions.find((p) => p.symbol === symbol), [state.positions])
 
   const toggleWatch = useCallback((symbol: string) => {
@@ -191,11 +292,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       rename,
       buy,
       sell,
+      placeOrder,
+      cancelOrder,
+      fillOrders,
       positionFor,
       toggleWatch,
       reset,
     }),
-    [state, hydrated, signUp, rename, buy, sell, positionFor, toggleWatch, reset]
+    [state, hydrated, signUp, rename, buy, sell, placeOrder, cancelOrder, fillOrders, positionFor, toggleWatch, reset]
   )
 
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>

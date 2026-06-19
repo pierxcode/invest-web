@@ -15,7 +15,8 @@ const eur = (n: number, d = 2) => "€" + n.toLocaleString("en-US", { minimumFra
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export default function PortfolioPage() {
-  const { hydrated, isOnboarded, account, cash, positions, transactions } = usePortfolio()
+  const { hydrated, isOnboarded, account, cash, positions, transactions, orders, cancelOrder } = usePortfolio()
+  const openOrders = orders.filter((o) => o.status === "open")
   const [prices, setPrices] = useState<Record<string, number>>({})
   const [changes, setChanges] = useState<Record<string, number>>({})
   const [series, setSeries] = useState<ChartPoint[]>([])
@@ -105,7 +106,12 @@ export default function PortfolioPage() {
       <SiteNav />
       <div className="mx-auto max-w-5xl px-6 pb-24 pt-10">
         {/* Header */}
-        <p className="text-sm text-muted-foreground">Hi {account?.username} 👋</p>
+        <div className="flex items-center justify-between">
+          <p className="text-sm text-muted-foreground">Hi {account?.username} 👋</p>
+          <Link href="/analytics" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+            Analytics →
+          </Link>
+        </div>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Total value</p>
@@ -179,6 +185,42 @@ export default function PortfolioPage() {
           </div>
           <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
         </Link>
+
+        {/* Open orders */}
+        {openOrders.length > 0 && (
+          <div className="mt-4 rounded-2xl border border-border bg-card p-6">
+            <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+              Open limit orders
+            </p>
+            <div className="space-y-1">
+              {openOrders.map((o) => (
+                <div key={o.id} className="flex items-center gap-3 py-2">
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold ${
+                      o.side === "buy" ? "bg-success/15 text-success" : "bg-danger/15 text-danger"
+                    }`}
+                  >
+                    {o.side === "buy" ? "B" : "S"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-foreground">
+                      {o.side === "buy" ? "Buy" : "Sell"} {o.quantity} {o.symbol}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Limit ${o.limitPrice.toFixed(2)} · waiting to fill
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => cancelOrder(o.id)}
+                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Holdings */}
         {positions.length > 0 && (
