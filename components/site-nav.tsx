@@ -7,6 +7,7 @@ import { usePortfolio } from "@/lib/store/portfolio"
 import { Button } from "@/components/ui/button"
 import { InvestLogo } from "@/components/logo"
 import { LivePresence } from "@/components/live-presence"
+import { NavBalance } from "@/components/nav-balance"
 import {
   IconMarkets,
   IconLeaderboard,
@@ -33,12 +34,16 @@ export function SiteNav() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-black/70 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
-        <Link href="/" className="flex items-center gap-2">
-          <InvestLogo size={20} className="text-foreground" />
-          <span className="text-sm font-semibold text-foreground">Invest</span>
-        </Link>
+      <div className="mx-auto flex h-14 max-w-6xl items-center px-6">
+        {/* Left — logo */}
+        <div className="flex flex-1 items-center">
+          <Link href="/" className="flex items-center gap-2">
+            <InvestLogo size={20} className="text-foreground" />
+            <span className="hidden text-sm font-semibold text-foreground sm:inline">Invest</span>
+          </Link>
+        </div>
 
+        {/* Center — nav links */}
         <nav className="flex items-center gap-0.5 text-sm sm:gap-1">
           {NAV.map(({ href, label, Icon }) => {
             const active = pathname === href || pathname.startsWith(href + "/")
@@ -52,28 +57,33 @@ export function SiteNav() {
                 )}
               >
                 <Icon size={17} />
-                <span className="hidden lg:inline">{label}</span>
+                <span className="hidden xl:inline">{label}</span>
               </Link>
             )
           })}
-          <LivePresence className="ml-2 hidden xl:flex" />
+        </nav>
+
+        {/* Right — balance, live count, account */}
+        <div className="flex flex-1 items-center justify-end gap-2">
+          <NavBalance className="hidden sm:flex" />
+          <LivePresence className="hidden lg:flex" />
           {hydrated && isOnboarded && account ? (
             <Link
               href="/profile"
               aria-label="Profile"
               className={cn(
-                "ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-white text-xs font-bold text-black sm:ml-2",
+                "flex h-8 w-8 items-center justify-center rounded-full bg-white text-xs font-bold text-black",
                 pathname.startsWith("/profile") && "ring-2 ring-white/40"
               )}
             >
               {account.username.slice(0, 2).toUpperCase()}
             </Link>
           ) : (
-            <a href={APP_STORE} className="ml-1 sm:ml-2" target="_blank" rel="noreferrer">
+            <a href={APP_STORE} target="_blank" rel="noreferrer">
               <Button size="sm">Get the app</Button>
             </a>
           )}
-        </nav>
+        </div>
       </div>
     </header>
   )

@@ -10,6 +10,7 @@ import { SiteNav } from "@/components/site-nav"
 import { ShareButton } from "@/components/share-button"
 import { GuestSaveBanner } from "@/components/guest-save-banner"
 import { CompanyLogo } from "@/components/company-logo"
+import { LearningStreak } from "@/components/learning-streak"
 import { PortfolioChart } from "@/components/portfolio-chart"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
@@ -155,25 +156,10 @@ export default function PortfolioPage() {
           ))}
         </div>
 
-        {/* Level strip */}
-        <Link
-          href="/achievements"
-          className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-zinc-700"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-foreground">
-            <Star size={18} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-baseline justify-between">
-              <p className="text-sm font-semibold text-white">
-                Level {ach.level} · {ach.levelTitle}
-              </p>
-              <p className="text-xs text-muted-foreground">{ach.points.toLocaleString()} pts</p>
-            </div>
-            <Progress value={ach.progress} indicatorClassName="bg-success" className="mt-2 h-1.5" />
-          </div>
-          <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
-        </Link>
+        {/* Learning streak */}
+        <div className="mt-4">
+          <LearningStreak />
+        </div>
 
         {/* Open orders */}
         {openOrders.length > 0 && (
@@ -249,6 +235,26 @@ export default function PortfolioPage() {
             </div>
           </div>
         )}
+
+        {/* Level strip — below holdings */}
+        <Link
+          href="/achievements"
+          className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-zinc-700"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-foreground">
+            <Star size={18} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between">
+              <p className="text-sm font-semibold text-white">
+                Level {ach.level} · {ach.levelTitle}
+              </p>
+              <p className="text-xs text-muted-foreground">{ach.points.toLocaleString()} pts</p>
+            </div>
+            <Progress value={ach.progress} indicatorClassName="bg-success" className="mt-2 h-1.5" />
+          </div>
+          <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+        </Link>
 
         {/* Transactions */}
         {transactions.length > 0 && (

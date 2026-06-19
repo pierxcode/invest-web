@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { PortfolioProvider } from "@/lib/store/portfolio";
+import { LearningProvider } from "@/lib/store/learning";
 import { OrdersWatcher } from "@/components/orders-watcher";
 
 export const metadata: Metadata = {
@@ -18,8 +19,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className="h-full">
       <body className="min-h-full flex flex-col bg-black text-white">
         <PortfolioProvider>
-          <OrdersWatcher />
-          {children}
+          <LearningProvider>
+            <OrdersWatcher />
+            {children}
+          </LearningProvider>
         </PortfolioProvider>
       </body>
     </html>

@@ -5,22 +5,26 @@ import { cn } from "@/lib/utils"
 
 const MIN = 1829
 const MAX = 5031
-const SEED = 2847 // stable value for SSR / first paint (no hydration mismatch)
 
-/** "N trading live" with a pulsing dot. Sample data that drifts to feel alive. */
+// One shared "engine": a smooth deterministic function of wall-clock time, so
+// every page/tab shows the SAME count at any given moment (and it drifts over
+// time). No shared state needed — time is the single source of truth.
+export function liveCount(now: number): number {
+  const m = now / 60_000
+  const v = 3430 + 900 * Math.sin(m / 6.7) + 520 * Math.sin(m / 2.3 + 1.1) + 300 * Math.sin(m / 0.83 + 2.7)
+  return Math.round(Math.max(MIN, Math.min(MAX, v)))
+}
+
+const SEED = 3200 // stable value for SSR / first paint
+
+/** "N trading live" with a pulsing dot — consistent across all pages. */
 export function LivePresence({ className }: { className?: string }) {
   const [n, setN] = useState<number | null>(null)
 
   useEffect(() => {
-    const rand = () => MIN + Math.floor(Math.random() * (MAX - MIN + 1))
-    setN(rand())
-    const id = setInterval(() => {
-      setN((prev) => {
-        const base = prev ?? rand()
-        const drift = Math.floor((Math.random() - 0.5) * 80)
-        return Math.min(MAX, Math.max(MIN, base + drift))
-      })
-    }, 4000)
+    const update = () => setN(liveCount(Date.now()))
+    update()
+    const id = setInterval(update, 4000)
     return () => clearInterval(id)
   }, [])
 

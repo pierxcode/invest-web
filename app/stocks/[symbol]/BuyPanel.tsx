@@ -3,8 +3,9 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowRight, Check, Wallet, ChevronLeft, Sparkles } from "lucide-react"
+import { ArrowRight, Check, Wallet, ChevronLeft, Sparkles, Minus, Plus } from "lucide-react"
 import { usePortfolio } from "@/lib/store/portfolio"
+import { Confetti } from "@/components/confetti"
 
 function fmtPrice(n: number) {
   return "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -93,6 +94,8 @@ export default function BuyPanel({
   if (step === "success" && snap) {
     const placed = snap.type === "limit"
     return (
+      <>
+      {snap.side === "buy" && !placed && <Confetti />}
       <div className="rounded-2xl border border-border bg-card p-6 text-center shadow-[0_8px_40px_rgba(0,0,0,0.4)]">
         <div className="animate-pop mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-success/15 text-success">
           <Check size={30} strokeWidth={2.5} />
@@ -113,6 +116,7 @@ export default function BuyPanel({
           Make another trade
         </button>
       </div>
+      </>
     )
   }
 
@@ -202,14 +206,62 @@ export default function BuyPanel({
         </div>
       )}
 
-      <div className="mb-4">
-        <div className="mb-1.5 flex items-center justify-between">
-          <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Shares</label>
-          <button type="button" onClick={() => setShares(String(tab === "buy" ? Math.max(1, maxBuy) : held?.quantity ?? 0))} className="text-[11px] font-medium text-muted-foreground hover:text-foreground">
-            {tab === "buy" ? `Max ${maxBuy}` : `Sell all ${held?.quantity ?? 0}`}
+      <div className="mb-3">
+        <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Shares</label>
+        {/* Stepper */}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShares(String(Math.max(0, numShares - 1)))}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-white/[0.05]"
+            aria-label="Decrease shares"
+          >
+            <Minus size={16} />
+          </button>
+          <input
+            type="number"
+            min="0"
+            step="1"
+            value={shares}
+            onChange={(e) => setShares(e.target.value)}
+            className="w-full [appearance:textfield] rounded-lg border border-input bg-white/[0.04] px-3 py-2.5 text-center text-[15px] font-semibold tabular-nums text-foreground outline-none focus:border-ring/60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+          />
+          <button
+            type="button"
+            onClick={() => setShares(String(numShares + 1))}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border text-foreground transition-colors hover:bg-white/[0.05]"
+            aria-label="Increase shares"
+          >
+            <Plus size={16} />
           </button>
         </div>
-        <input type="number" min="0" step="1" value={shares} onChange={(e) => setShares(e.target.value)} className="w-full rounded-lg border border-input bg-white/[0.04] px-3.5 py-2.5 text-[15px] font-semibold tabular-nums text-foreground outline-none focus:border-ring/60" />
+      </div>
+
+      {/* Quick invest — % of portfolio (buy) or holding (sell) */}
+      <div className="mb-4 grid grid-cols-4 gap-2">
+        {(tab === "buy"
+          ? [
+              { l: "10%", q: Math.floor((cash * 0.1) / fillPrice) },
+              { l: "25%", q: Math.floor((cash * 0.25) / fillPrice) },
+              { l: "50%", q: Math.floor((cash * 0.5) / fillPrice) },
+              { l: "Max", q: maxBuy },
+            ]
+          : [
+              { l: "25%", q: Math.floor((held?.quantity ?? 0) * 0.25) },
+              { l: "50%", q: Math.floor((held?.quantity ?? 0) * 0.5) },
+              { l: "75%", q: Math.floor((held?.quantity ?? 0) * 0.75) },
+              { l: "All", q: held?.quantity ?? 0 },
+            ]
+        ).map((c) => (
+          <button
+            key={c.l}
+            type="button"
+            onClick={() => setShares(String(Math.max(1, c.q)))}
+            className="rounded-lg border border-border py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-zinc-600 hover:text-foreground"
+          >
+            {c.l}
+          </button>
+        ))}
       </div>
 
       <div className="mb-4 flex flex-col gap-2 rounded-lg bg-white/[0.03] px-3.5 py-3">
