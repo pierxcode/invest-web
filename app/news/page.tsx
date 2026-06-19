@@ -2,7 +2,9 @@ import type { Metadata } from "next"
 import { ArrowUpRight, MessageCircle, ArrowBigUp } from "lucide-react"
 import { SiteNav } from "@/components/site-nav"
 import { getRedditFeed, redditTimeAgo } from "@/lib/reddit"
+import { getGeoNews, geoTimeAgo } from "@/lib/geonews"
 import { IconNews } from "@/components/nav-icons"
+import { Globe } from "lucide-react"
 
 export const revalidate = 300
 
@@ -16,7 +18,7 @@ function fmtScore(n: number) {
 }
 
 export default async function NewsPage() {
-  const posts = await getRedditFeed()
+  const [posts, geo] = await Promise.all([getRedditFeed(), getGeoNews(8)])
 
   return (
     <main className="min-h-screen bg-background text-foreground antialiased">
@@ -27,10 +29,37 @@ export default async function NewsPage() {
             <IconNews size={22} />
           </span>
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-white">The community</h1>
-            <p className="text-sm text-muted-foreground">Trending across r/stocks, r/investing, r/wallstreetbets &amp; r/StockMarket.</p>
+            <h1 className="text-3xl font-semibold tracking-tight text-white">News &amp; community</h1>
+            <p className="text-sm text-muted-foreground">Global headlines and what retail investors are talking about.</p>
           </div>
         </div>
+
+        {/* Geopolitics */}
+        {geo.length > 0 && (
+          <section className="mb-12">
+            <h2 className="mb-4 flex items-center gap-2 text-xl font-semibold tracking-tight text-white">
+              <Globe size={18} className="text-muted-foreground" /> Geopolitics &amp; macro
+            </h2>
+            <div className="overflow-hidden rounded-2xl border border-border bg-card">
+              {geo.map((g, i) => (
+                <a
+                  key={i}
+                  href={g.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={`block px-5 py-3.5 transition-colors hover:bg-white/[0.03] ${i < geo.length - 1 ? "border-b border-border" : ""}`}
+                >
+                  <p className="text-sm font-medium leading-snug text-foreground">{g.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {g.source} · {geoTimeAgo(g.published)}
+                  </p>
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <h2 className="mb-4 text-xl font-semibold tracking-tight text-white">From the community</h2>
 
         {posts.length === 0 ? (
           <p className="text-muted-foreground">Couldn&apos;t load the feed right now — check back shortly.</p>

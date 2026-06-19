@@ -1,21 +1,26 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import { ArrowUpRight, ArrowDownRight } from "lucide-react"
-import { getPopular, getMovers, sentimentFrom } from "@/lib/market"
+import { getPopular, getMovers, getWorldMarkets, getTopETFs, getStocks, sentimentFrom } from "@/lib/market"
 import type { Mover } from "@/lib/market"
+import { INDUSTRIES } from "@/lib/industries"
 import { SiteNav } from "@/components/site-nav"
 import { StockSearch } from "@/components/stock-search"
 import { MarketStatus } from "@/components/market-status"
 import { SentimentGauge } from "@/components/sentiment-gauge"
-import { SectorTiles } from "@/components/sector-tiles"
+import { IndustryTiles } from "@/components/industry-tiles"
 import { PopularGrid } from "@/components/popular-grid"
+import { StockCard } from "@/components/stock-card"
+import { IndexCard } from "@/components/index-card"
+import { RecentlyViewed } from "@/components/recently-viewed"
+import { MarketReport } from "@/components/market-report"
 import { CompanyLogo } from "@/components/company-logo"
 
 export const revalidate = 120
 
 export const metadata: Metadata = {
   title: "Markets — Invest",
-  description: "Search any stock, browse by industry, track today's movers, and gauge market sentiment.",
+  description: "Search stocks, browse industries, indices, ETFs, today's movers, and market sentiment.",
 }
 
 function MoverList({ title, movers, up }: { title: string; movers: Mover[]; up: boolean }) {
@@ -43,8 +48,16 @@ function MoverList({ title, movers, up }: { title: string; movers: Mover[]; up: 
 }
 
 export default async function MarketPage() {
-  const [stocks, movers] = await Promise.all([getPopular(), getMovers()])
+  const [stocks, movers, world, etfs, industryStocks] = await Promise.all([
+    getPopular(),
+    getMovers(),
+    getWorldMarkets(),
+    getTopETFs(),
+    getStocks(INDUSTRIES.map((i) => ({ symbol: i.proxy, name: i.name }))),
+  ])
   const sentiment = sentimentFrom(stocks)
+  const changeBySymbol = Object.fromEntries(industryStocks.map((s) => [s.symbol, s.changePercent]))
+  const industryChanges = Object.fromEntries(INDUSTRIES.map((i) => [i.slug, changeBySymbol[i.proxy] ?? null]))
 
   return (
     <main className="min-h-screen bg-background text-foreground antialiased">
@@ -56,22 +69,33 @@ export default async function MarketPage() {
           <h1 className="text-4xl font-semibold tracking-tight text-white">Find your next stock</h1>
         </header>
 
-        {/* Search */}
         <div className="mb-6">
           <StockSearch />
         </div>
 
-        {/* Market status + sentiment */}
         <div className="mb-12 grid items-start gap-4 sm:grid-cols-[1fr_240px]">
           <MarketStatus />
           <SentimentGauge value={sentiment} />
         </div>
 
+        <RecentlyViewed />
+
         {/* Top industries */}
         <section className="mb-12">
-          <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">Browse by industry</h2>
-          <p className="mb-4 text-sm text-muted-foreground">Explore leaders across the market.</p>
-          <SectorTiles />
+          <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">Top industries</h2>
+          <p className="mb-4 text-sm text-muted-foreground">Explore the market by theme.</p>
+          <IndustryTiles changes={industryChanges} />
+        </section>
+
+        {/* Markets around the world */}
+        <section className="mb-12">
+          <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">Markets around the world</h2>
+          <p className="mb-4 text-sm text-muted-foreground">Major indices and commodities.</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {world.map((s) => (
+              <IndexCard key={s.symbol} s={s} />
+            ))}
+          </div>
         </section>
 
         {/* Popular */}
@@ -81,8 +105,19 @@ export default async function MarketPage() {
           <PopularGrid stocks={stocks} />
         </section>
 
+        {/* Top ETFs */}
+        <section className="mb-12">
+          <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">Top ETFs</h2>
+          <p className="mb-4 text-sm text-muted-foreground">Diversified funds tracking indices &amp; sectors.</p>
+          <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {etfs.map((s) => (
+              <StockCard key={s.symbol} s={s} />
+            ))}
+          </div>
+        </section>
+
         {/* Movers */}
-        <section>
+        <section className="mb-12">
           <h2 className="mb-4 text-xl font-semibold tracking-tight text-white">Today&apos;s movers</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <MoverList title="Top gainers" movers={movers.gainers} up />
@@ -90,11 +125,8 @@ export default async function MarketPage() {
           </div>
         </section>
 
-        {!process.env.POLYGON_API_KEY && (
-          <p className="mt-8 text-sm text-muted-foreground">
-            Set <code className="font-mono text-foreground">POLYGON_API_KEY</code> to load live prices and charts.
-          </p>
-        )}
+        {/* AI market report */}
+        <MarketReport />
       </div>
     </main>
   )

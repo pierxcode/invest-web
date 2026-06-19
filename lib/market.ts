@@ -160,6 +160,39 @@ export function getPopular(): Promise<MarketStock[]> {
   return getStocks(POPULAR)
 }
 
+// Index/commodity ETF proxies, shown with friendly names.
+const WORLD: StockDef[] = [
+  { symbol: "SPY", name: "S&P 500" },
+  { symbol: "QQQ", name: "Nasdaq 100" },
+  { symbol: "DIA", name: "Dow Jones" },
+  { symbol: "IWM", name: "Russell 2000" },
+  { symbol: "VGK", name: "Europe" },
+  { symbol: "EWJ", name: "Japan" },
+  { symbol: "FXI", name: "China" },
+  { symbol: "GLD", name: "Gold" },
+  { symbol: "USO", name: "Crude Oil" },
+  { symbol: "SLV", name: "Silver" },
+]
+
+const ETFS: StockDef[] = [
+  { symbol: "SPY", name: "SPDR S&P 500", desc: "Tracks the S&P 500 — 500 largest US companies." },
+  { symbol: "QQQ", name: "Invesco QQQ", desc: "Tracks the Nasdaq-100, tech-heavy growth." },
+  { symbol: "VTI", name: "Vanguard Total Market", desc: "The entire US stock market in one fund." },
+  { symbol: "VOO", name: "Vanguard S&P 500", desc: "Low-cost S&P 500 index fund." },
+  { symbol: "VEA", name: "Developed Markets", desc: "Stocks across developed economies ex-US." },
+  { symbol: "VWO", name: "Emerging Markets", desc: "Stocks across emerging economies." },
+  { symbol: "SCHD", name: "Schwab Dividend", desc: "High-quality US dividend payers." },
+  { symbol: "ARKK", name: "ARK Innovation", desc: "Disruptive-innovation growth stocks." },
+]
+
+export function getWorldMarkets(): Promise<MarketStock[]> {
+  return getStocks(WORLD)
+}
+
+export function getTopETFs(): Promise<MarketStock[]> {
+  return getStocks(ETFS)
+}
+
 /** Quick market sentiment 0–100 (Fear→Greed) from a set of stocks' day moves. */
 export function sentimentFrom(stocks: MarketStock[]): number {
   const withChange = stocks.filter((s) => s.changePercent != null)

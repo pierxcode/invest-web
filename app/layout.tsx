@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { PortfolioProvider } from "@/lib/store/portfolio";
 import { LearningProvider } from "@/lib/store/learning";
+import { AvatarProvider } from "@/lib/store/avatar";
 import { OrdersWatcher } from "@/components/orders-watcher";
 
 export const metadata: Metadata = {
@@ -20,8 +21,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col bg-black text-white">
         <PortfolioProvider>
           <LearningProvider>
-            <OrdersWatcher />
-            {children}
+            <AvatarProvider>
+              <OrdersWatcher />
+              {children}
+            </AvatarProvider>
           </LearningProvider>
         </PortfolioProvider>
       </body>

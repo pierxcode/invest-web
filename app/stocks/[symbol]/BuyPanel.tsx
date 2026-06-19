@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { ArrowRight, Check, Wallet, ChevronLeft, Sparkles, Minus, Plus } from "lucide-react"
 import { usePortfolio } from "@/lib/store/portfolio"
@@ -36,7 +35,6 @@ export default function BuyPanel({
   isUp: boolean
   dayChangePct?: number
 }) {
-  const router = useRouter()
   const { hydrated, isOnboarded, account, cash, positionFor, buy, sell, placeOrder } = usePortfolio()
 
   const [step, setStep] = useState<"form" | "review" | "success">("form")
@@ -77,10 +75,8 @@ export default function BuyPanel({
     if (snap.type === "limit") res = placeOrder(snap.side, symbol, name, snap.shares, snap.price)
     else res = snap.side === "buy" ? await buy(symbol, name, snap.shares, snap.price, exchange) : await sell(symbol, snap.shares, snap.price)
     setBusy(false)
-    if (res.ok) {
-      setStep("success")
-      if (snap.type !== "limit") setTimeout(() => router.push("/portfolio"), 1700)
-    } else setError(res.error)
+    if (res.ok) setStep("success")
+    else setError(res.error)
   }
 
   function tradeAgain() {
@@ -108,8 +104,7 @@ export default function BuyPanel({
             ? `We'll ${snap.side} ${snap.shares} ${symbol} at ${fmtPrice(snap.price)}.`
             : `at ${fmtPrice(snap.price)} · ${fmtPrice(snap.shares * snap.price)} total`}
         </p>
-        {!placed && <p className="mt-3 text-xs text-muted-foreground">Taking you to your portfolio…</p>}
-        <Link href="/portfolio" className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-sm font-extrabold text-black transition-opacity hover:opacity-90">
+        <Link href="/portfolio" className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-sm font-extrabold text-black transition-opacity hover:opacity-90">
           View my portfolio <ArrowRight size={15} strokeWidth={2.5} />
         </Link>
         <button onClick={tradeAgain} className="mt-3 text-xs text-muted-foreground hover:text-foreground">

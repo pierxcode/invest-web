@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { usePortfolio } from "@/lib/store/portfolio"
+import { useAvatar } from "@/lib/store/avatar"
 import { Button } from "@/components/ui/button"
 import { InvestLogo } from "@/components/logo"
 import { LivePresence } from "@/components/live-presence"
@@ -31,16 +32,18 @@ const NAV = [
 export function SiteNav() {
   const pathname = usePathname()
   const { hydrated, isOnboarded, account } = usePortfolio()
+  const { avatar } = useAvatar()
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-black/70 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center px-6">
-        {/* Left — logo */}
-        <div className="flex flex-1 items-center">
+        {/* Left — logo + live count */}
+        <div className="flex flex-1 items-center gap-4">
           <Link href="/" className="flex items-center gap-2">
             <InvestLogo size={20} className="text-foreground" />
             <span className="hidden text-sm font-semibold text-foreground sm:inline">Invest</span>
           </Link>
+          <LivePresence className="hidden lg:flex" />
         </div>
 
         {/* Center — nav links */}
@@ -63,20 +66,24 @@ export function SiteNav() {
           })}
         </nav>
 
-        {/* Right — balance, live count, account */}
+        {/* Right — balance, account */}
         <div className="flex flex-1 items-center justify-end gap-2">
           <NavBalance className="hidden sm:flex" />
-          <LivePresence className="hidden lg:flex" />
           {hydrated && isOnboarded && account ? (
             <Link
               href="/profile"
               aria-label="Profile"
               className={cn(
-                "flex h-8 w-8 items-center justify-center rounded-full bg-white text-xs font-bold text-black",
+                "flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-white text-xs font-bold text-black",
                 pathname.startsWith("/profile") && "ring-2 ring-white/40"
               )}
             >
-              {account.username.slice(0, 2).toUpperCase()}
+              {avatar ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={avatar} alt="" className="h-full w-full object-cover" />
+              ) : (
+                account.username.slice(0, 2).toUpperCase()
+              )}
             </Link>
           ) : (
             <a href={APP_STORE} target="_blank" rel="noreferrer">

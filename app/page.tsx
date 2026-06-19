@@ -1,8 +1,8 @@
 import Link from "next/link"
-import { ArrowUpRight, Check } from "lucide-react"
+import { Check } from "lucide-react"
 import { getPopular } from "@/lib/market"
 import { SiteNav } from "@/components/site-nav"
-import { PopularStocks } from "@/components/popular-stocks"
+import { FeatureBento } from "@/components/feature-bento"
 import { InvestLogo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -10,15 +10,6 @@ import { Badge } from "@/components/ui/badge"
 export const revalidate = 60
 
 const APP_STORE = "https://apps.apple.com/us/app/invest-stock-simulator/id6761500263"
-
-const FEATURES = [
-  { title: "€1,000,000 to invest", desc: "Start with a million euros of virtual cash. Build your dream portfolio from day one." },
-  { title: "Real-time market data", desc: "Live prices, real charts, actual news. Experience the market exactly as it happens." },
-  { title: "AI investment advisor", desc: "Your personal AI analyst — instant analysis, portfolio strategy, and stock breakdowns in plain language." },
-  { title: "Auto orders", desc: "Set price alerts, recurring buys, and limit orders. Automate your strategy like a pro." },
-  { title: "Leaderboard & badges", desc: "Compete globally, climb the ranking, and unlock achievements as your portfolio grows." },
-  { title: "Geopolitics & news", desc: "Breaking headlines, market sentiment, and global events — all in one feed." },
-]
 
 const STEPS = [
   { step: "01", title: "Create your account", desc: "Sign up in seconds. No credit card, no bank details, nothing real needed." },
@@ -95,43 +86,8 @@ export default async function Home() {
         </div>
       )}
 
-      {/* ── Popular stocks (the top-10, embedded) ────────────────────── */}
-      <section id="market" className="mx-auto max-w-5xl px-6 py-20">
-        <div className="mb-8 flex items-end justify-between gap-4">
-          <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">The Market</p>
-            <h2 className="text-3xl font-semibold tracking-tight text-white">Popular stocks</h2>
-            <p className="mt-2 max-w-xl text-muted-foreground">
-              The ten most-watched names on Invest right now — live price, today&apos;s move, and a 40-day trend.
-            </p>
-          </div>
-          <Link href="/market" className="hidden shrink-0 items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground sm:flex">
-            View all <ArrowUpRight size={14} />
-          </Link>
-        </div>
-        <PopularStocks stocks={stocks} />
-      </section>
-
-      {/* ── Features ─────────────────────────────────────────────────── */}
-      <section id="features" className="border-t border-border py-20">
-        <div className="mx-auto max-w-5xl px-6">
-          <div className="mb-12 text-center">
-            <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">Everything you need</p>
-            <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">Built for real learning</h2>
-            <p className="mx-auto mt-3 max-w-md text-muted-foreground">
-              All the tools professional investors use — in an app designed for everyone.
-            </p>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="rounded-2xl border border-border bg-card p-6">
-                <h3 className="mb-2 text-base font-semibold text-white">{f.title}</h3>
-                <p className="text-sm leading-relaxed text-muted-foreground">{f.desc}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      {/* ── Feature bento ────────────────────────────────────────────── */}
+      <FeatureBento />
 
       {/* ── How it works ─────────────────────────────────────────────── */}
       <section id="how" className="border-t border-border bg-white/[0.015] py-20">

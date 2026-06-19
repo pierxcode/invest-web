@@ -4,6 +4,7 @@ import { ExternalLink, Users, BarChart3, ChevronRight } from 'lucide-react'
 import { SiteNav } from '@/components/site-nav'
 import { PopularStocks } from '@/components/popular-stocks'
 import { CompanyLogo } from '@/components/company-logo'
+import { RecentlyViewedRecorder } from '@/components/recently-viewed'
 import { getFinancials } from '@/lib/financials'
 import { getPopular } from '@/lib/market'
 import { getTickerNews, timeAgo } from '@/lib/news'
@@ -299,6 +300,7 @@ export default async function StockPage({ params }: PageProps) {
       />
 
       <SiteNav />
+      <RecentlyViewedRecorder symbol={symbol} name={details.name} />
 
       <main className="min-h-screen bg-background text-foreground antialiased">
         {/* ═══ HERO — identity, price, full-width chart ═══════════════════════ */}

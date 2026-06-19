@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
-import { SECTORS, getSector } from "@/lib/sectors"
+import { INDUSTRIES, getIndustry } from "@/lib/industries"
 import { getStocks } from "@/lib/market"
 import { SiteNav } from "@/components/site-nav"
 import { StockCard } from "@/components/stock-card"
@@ -14,22 +14,22 @@ interface Props {
 }
 
 export function generateStaticParams() {
-  return SECTORS.map((s) => ({ slug: s.slug }))
+  return INDUSTRIES.map((i) => ({ slug: i.slug }))
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  const sector = getSector(slug)
-  if (!sector) return { title: "Sector — Invest" }
-  return { title: `${sector.name} stocks — Invest`, description: sector.blurb }
+  const ind = getIndustry(slug)
+  if (!ind) return { title: "Industry — Invest" }
+  return { title: `${ind.name} stocks — Invest`, description: ind.blurb }
 }
 
-export default async function SectorPage({ params }: Props) {
+export default async function IndustryPage({ params }: Props) {
   const { slug } = await params
-  const sector = getSector(slug)
-  if (!sector) notFound()
+  const ind = getIndustry(slug)
+  if (!ind) notFound()
 
-  const stocks = await getStocks(sector.stocks)
+  const stocks = await getStocks(ind.stocks)
 
   return (
     <main className="min-h-screen bg-background text-foreground antialiased">
@@ -39,12 +39,9 @@ export default async function SectorPage({ params }: Props) {
           <ArrowLeft size={14} /> Markets
         </Link>
 
-        <div className="mb-8 flex items-center gap-4">
-          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/[0.05] text-3xl">{sector.emoji}</span>
-          <div>
-            <h1 className="text-3xl font-semibold tracking-tight text-white">{sector.name}</h1>
-            <p className="mt-1 max-w-xl text-sm text-muted-foreground">{sector.blurb}</p>
-          </div>
+        <div className="mb-8">
+          <h1 className="text-3xl font-semibold tracking-tight text-white">{ind.name}</h1>
+          <p className="mt-1 max-w-xl text-sm text-muted-foreground">{ind.blurb}</p>
         </div>
 
         <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">

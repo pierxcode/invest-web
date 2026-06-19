@@ -3,9 +3,10 @@
 import Link from "next/link"
 import { useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Check, Pencil, Trophy, Star, Trash2, LogOut } from "lucide-react"
+import { Check, Pencil, Trophy, Star, Trash2, LogOut, Camera } from "lucide-react"
 import { usePortfolio } from "@/lib/store/portfolio"
 import { usePortfolioValue } from "@/lib/store/use-portfolio-value"
+import { useAvatar, fileToAvatar } from "@/lib/store/avatar"
 import { computeAchievements } from "@/lib/achievements"
 import { SiteNav } from "@/components/site-nav"
 import { ShareButton } from "@/components/share-button"
@@ -19,7 +20,18 @@ export default function ProfilePage() {
   const { hydrated, isOnboarded, account, email, positions, transactions, watchlist, rename, toggleWatch, reset, signOut } =
     usePortfolio()
   const { totalValue, totalReturn } = usePortfolioValue()
+  const { avatar, setAvatar } = useAvatar()
   const a = useMemo(() => computeAchievements({ transactions, positions, totalValue }), [transactions, positions, totalValue])
+
+  async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    try {
+      setAvatar(await fileToAvatar(file))
+    } catch {
+      /* ignore */
+    }
+  }
 
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState("")
@@ -48,9 +60,20 @@ export default function ProfilePage() {
       <div className="mx-auto max-w-3xl px-6 pb-24 pt-12">
         {/* Identity */}
         <div className="flex items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-2xl font-bold text-black">
-            {account?.username.slice(0, 2).toUpperCase()}
-          </div>
+          <label className="group relative h-16 w-16 shrink-0 cursor-pointer overflow-hidden rounded-2xl bg-white">
+            {avatar ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatar} alt="" className="h-full w-full object-cover" />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-2xl font-bold text-black">
+                {account?.username.slice(0, 2).toUpperCase()}
+              </span>
+            )}
+            <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+              <Camera size={18} className="text-white" />
+            </span>
+            <input type="file" accept="image/*" onChange={onUpload} className="hidden" />
+          </label>
           <div className="min-w-0 flex-1">
             {editing ? (
               <form
