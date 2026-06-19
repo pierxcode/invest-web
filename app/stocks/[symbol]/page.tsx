@@ -8,6 +8,7 @@ import { getPopular } from '@/lib/market'
 import { getTickerNews, timeAgo } from '@/lib/news'
 import StockChart from './StockChart'
 import BuyPanel from './BuyPanel'
+import WatchButton from './WatchButton'
 import DonutChart from './DonutChart'
 import FinancialsCharts from './FinancialsCharts'
 import StockInsight from './StockInsight'
@@ -262,6 +263,7 @@ export default async function StockPage({ params }: PageProps) {
             {details.primary_exchange}
           </span>
         )}
+        <WatchButton symbol={symbol} />
       </div>
       <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{details.name}</h1>
       {details.market_cap != null && (

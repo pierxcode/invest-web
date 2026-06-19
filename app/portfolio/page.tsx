@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowUpRight, ArrowDownRight, Wallet, PieChart, Plus } from "lucide-react"
+import { ArrowUpRight, ArrowDownRight, Wallet, PieChart, Plus, Star, ChevronRight } from "lucide-react"
 import { usePortfolio, holdingsValue, STARTING_BALANCE } from "@/lib/store/portfolio"
+import { computeAchievements } from "@/lib/achievements"
 import type { ChartPoint } from "@/lib/chart/engine"
 import { SiteNav } from "@/components/site-nav"
 import { PortfolioChart } from "@/components/portfolio-chart"
 import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
 
 const eur = (n: number, d = 2) => "€" + n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })
 const usd = (n: number) => "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -65,6 +67,7 @@ export default function PortfolioPage() {
   )
   const up = totalReturn >= 0
   const dayUp = dayChange >= 0
+  const ach = useMemo(() => computeAchievements({ transactions, positions, totalValue }), [transactions, positions, totalValue])
 
   if (!hydrated) {
     return (
@@ -156,6 +159,26 @@ export default function PortfolioPage() {
             </div>
           ))}
         </div>
+
+        {/* Level strip */}
+        <Link
+          href="/achievements"
+          className="mt-4 flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-zinc-700"
+        >
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-foreground">
+            <Star size={18} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-baseline justify-between">
+              <p className="text-sm font-semibold text-white">
+                Level {ach.level} · {ach.levelTitle}
+              </p>
+              <p className="text-xs text-muted-foreground">{ach.points.toLocaleString()} pts</p>
+            </div>
+            <Progress value={ach.progress} indicatorClassName="bg-success" className="mt-2 h-1.5" />
+          </div>
+          <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+        </Link>
 
         {/* Holdings */}
         {positions.length > 0 && (

@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
+import { usePortfolio } from "@/lib/store/portfolio"
 import { Button } from "@/components/ui/button"
 import { InvestLogo } from "@/components/logo"
 import { LivePresence } from "@/components/live-presence"
@@ -28,6 +29,7 @@ const NAV = [
 
 export function SiteNav() {
   const pathname = usePathname()
+  const { hydrated, isOnboarded, account } = usePortfolio()
 
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-black/70 backdrop-blur">
@@ -55,9 +57,22 @@ export function SiteNav() {
             )
           })}
           <LivePresence className="ml-2 hidden xl:flex" />
-          <a href={APP_STORE} className="ml-1 sm:ml-2" target="_blank" rel="noreferrer">
-            <Button size="sm">Get the app</Button>
-          </a>
+          {hydrated && isOnboarded && account ? (
+            <Link
+              href="/profile"
+              aria-label="Profile"
+              className={cn(
+                "ml-1 flex h-8 w-8 items-center justify-center rounded-full bg-white text-xs font-bold text-black sm:ml-2",
+                pathname.startsWith("/profile") && "ring-2 ring-white/40"
+              )}
+            >
+              {account.username.slice(0, 2).toUpperCase()}
+            </Link>
+          ) : (
+            <a href={APP_STORE} className="ml-1 sm:ml-2" target="_blank" rel="noreferrer">
+              <Button size="sm">Get the app</Button>
+            </a>
+          )}
         </nav>
       </div>
     </header>

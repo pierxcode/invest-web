@@ -48,6 +48,7 @@ interface Ctx extends State {
   hydrated: boolean
   isOnboarded: boolean
   signUp: (username: string) => void
+  rename: (username: string) => void
   buy: (symbol: string, name: string, quantity: number, price: number, exchange?: string) => TradeResult
   sell: (symbol: string, quantity: number, price: number) => TradeResult
   positionFor: (symbol: string) => Position | undefined
@@ -96,6 +97,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       transactions: [],
       watchlist: [],
     })
+  }, [])
+
+  const rename = useCallback((username: string) => {
+    setState((s) => (s.account ? { ...s, account: { ...s.account, username: username.trim() || s.account.username } } : s))
   }, [])
 
   const buy = useCallback<Ctx["buy"]>((symbol, name, quantity, price, exchange) => {
@@ -183,13 +188,14 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       isOnboarded: !!state.account,
       signUp,
+      rename,
       buy,
       sell,
       positionFor,
       toggleWatch,
       reset,
     }),
-    [state, hydrated, signUp, buy, sell, positionFor, toggleWatch, reset]
+    [state, hydrated, signUp, rename, buy, sell, positionFor, toggleWatch, reset]
   )
 
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>
