@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { ArrowUpRight, ArrowDownRight } from "lucide-react"
 import { getPublicPortfolio } from "@/lib/public-portfolio"
 import { InvestLogo } from "@/components/logo"
+import { CompanyLogo } from "@/components/company-logo"
 import { PortfolioChart } from "@/components/portfolio-chart"
 import { Button } from "@/components/ui/button"
 
@@ -114,9 +115,7 @@ export default async function SharePage({ params }: Props) {
                 const plUp = h.plPct >= 0
                 return (
                   <Link key={h.symbol} href={`/stocks/${h.symbol}`} className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-white/[0.03]">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[11px] font-bold text-muted-foreground">
-                      {h.symbol.slice(0, 2)}
-                    </div>
+                    <CompanyLogo symbol={h.symbol} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-foreground">{h.symbol}</p>
                       <div className="mt-1 h-1.5 w-full max-w-[160px] overflow-hidden rounded-full bg-white/[0.05]">

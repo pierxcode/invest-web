@@ -1,8 +1,9 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { ArrowRight, Check, Wallet, ChevronLeft } from "lucide-react"
+import { ArrowRight, Check, Wallet, ChevronLeft, Sparkles } from "lucide-react"
 import { usePortfolio } from "@/lib/store/portfolio"
 
 function fmtPrice(n: number) {
@@ -16,7 +17,7 @@ interface Snapshot {
   side: "buy" | "sell"
   type: "market" | "limit"
   shares: number
-  price: number // execution price (market price or limit)
+  price: number
 }
 
 export default function BuyPanel({
@@ -34,7 +35,8 @@ export default function BuyPanel({
   isUp: boolean
   dayChangePct?: number
 }) {
-  const { hydrated, isOnboarded, account, cash, positionFor, buy, sell, placeOrder, signUp, signIn, rename } = usePortfolio()
+  const router = useRouter()
+  const { hydrated, isOnboarded, account, cash, positionFor, buy, sell, placeOrder } = usePortfolio()
 
   const [step, setStep] = useState<"form" | "review" | "success">("form")
   const [tab, setTab] = useState<"buy" | "sell">("buy")
@@ -44,12 +46,6 @@ export default function BuyPanel({
   const [snap, setSnap] = useState<Snapshot | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-
-  // Inline auth (shown in review when signed out)
-  const [authMode, setAuthMode] = useState<"signup" | "login">("signup")
-  const [username, setUsername] = useState("")
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
 
   const held = positionFor(symbol)
   const numShares = Math.max(0, parseFloat(shares) || 0)
@@ -63,7 +59,7 @@ export default function BuyPanel({
     (orderType === "limit"
       ? limitNum > 0
       : tab === "buy"
-        ? !isOnboarded || total <= cash
+        ? total <= cash
         : (held?.quantity ?? 0) >= numShares)
 
   function goReview() {
@@ -76,26 +72,14 @@ export default function BuyPanel({
     if (!snap) return
     setError(null)
     setBusy(true)
-    // Sign in / up inline if needed
-    if (!isOnboarded) {
-      const res = authMode === "login" ? await signIn(email.trim(), password) : await signUp(email.trim(), password)
-      if (!res.ok) {
-        setError(res.error)
-        setBusy(false)
-        return
-      }
-      if (authMode === "signup" && username.trim()) await rename(username.trim())
-    }
-    // Place the trade
     let res: { ok: true } | { ok: false; error: string }
-    if (snap.type === "limit") {
-      res = placeOrder(snap.side, symbol, name, snap.shares, snap.price)
-    } else {
-      res = snap.side === "buy" ? await buy(symbol, name, snap.shares, snap.price, exchange) : await sell(symbol, snap.shares, snap.price)
-    }
+    if (snap.type === "limit") res = placeOrder(snap.side, symbol, name, snap.shares, snap.price)
+    else res = snap.side === "buy" ? await buy(symbol, name, snap.shares, snap.price, exchange) : await sell(symbol, snap.shares, snap.price)
     setBusy(false)
-    if (res.ok) setStep("success")
-    else setError(res.error)
+    if (res.ok) {
+      setStep("success")
+      if (snap.type !== "limit") setTimeout(() => router.push("/portfolio"), 1700)
+    } else setError(res.error)
   }
 
   function tradeAgain() {
@@ -110,18 +94,19 @@ export default function BuyPanel({
     const placed = snap.type === "limit"
     return (
       <div className="rounded-2xl border border-border bg-card p-6 text-center shadow-[0_8px_40px_rgba(0,0,0,0.4)]">
-        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success">
-          <Check size={26} />
+        <div className="animate-pop mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-success/15 text-success">
+          <Check size={30} strokeWidth={2.5} />
         </div>
         <p className="text-lg font-bold text-foreground">
-          {placed ? "Limit order placed" : snap.side === "buy" ? "Trade complete" : "Position sold"}
+          {placed ? "Limit order placed" : snap.side === "buy" ? `Bought ${snap.shares} ${symbol} 🎉` : `Sold ${snap.shares} ${symbol}`}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
           {placed
             ? `We'll ${snap.side} ${snap.shares} ${symbol} at ${fmtPrice(snap.price)}.`
-            : `${snap.side === "buy" ? "Bought" : "Sold"} ${snap.shares} ${symbol} at ${fmtPrice(snap.price)} — saved to your portfolio.`}
+            : `at ${fmtPrice(snap.price)} · ${fmtPrice(snap.shares * snap.price)} total`}
         </p>
-        <Link href="/portfolio" className="mt-5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-sm font-extrabold text-black transition-opacity hover:opacity-90">
+        {!placed && <p className="mt-3 text-xs text-muted-foreground">Taking you to your portfolio…</p>}
+        <Link href="/portfolio" className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl bg-white py-3 text-sm font-extrabold text-black transition-opacity hover:opacity-90">
           View my portfolio <ArrowRight size={15} strokeWidth={2.5} />
         </Link>
         <button onClick={tradeAgain} className="mt-3 text-xs text-muted-foreground hover:text-foreground">
@@ -131,7 +116,7 @@ export default function BuyPanel({
     )
   }
 
-  // ─── Review (+ inline auth when signed out) ──────────────────────────────────
+  // ─── Review ──────────────────────────────────────────────────────────────────
   if (step === "review" && snap) {
     return (
       <div className="rounded-2xl border border-border bg-card p-5 shadow-[0_8px_40px_rgba(0,0,0,0.4)]">
@@ -139,7 +124,6 @@ export default function BuyPanel({
           <ChevronLeft size={14} /> Edit order
         </button>
 
-        {/* Order summary */}
         <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Review order</p>
         <div className="rounded-xl border border-border bg-white/[0.02] p-4">
           <div className="flex items-center justify-between">
@@ -155,57 +139,27 @@ export default function BuyPanel({
           </div>
         </div>
 
-        {/* Account section */}
-        <div className="mt-4">
-          {isOnboarded ? (
-            <div className="flex items-center gap-2 rounded-xl border border-border bg-white/[0.02] px-3.5 py-3 text-xs">
-              <Wallet size={14} className="text-muted-foreground" />
-              <span className="text-muted-foreground">From</span>
-              <span className="font-semibold text-foreground">{account?.username}</span>
-              <span className="ml-auto tabular-nums text-muted-foreground">{fmtEur(cash)} cash</span>
-            </div>
-          ) : (
-            <div>
-              <p className="mb-1 text-sm font-semibold text-foreground">
-                {authMode === "signup" ? "Create a free account to place it" : "Log in to place it"}
-              </p>
-              <p className="mb-3 text-xs text-muted-foreground">
-                {authMode === "signup" ? "Get €1,000,000 virtual cash and save this trade to your portfolio." : "Welcome back — your portfolio is waiting."}
-              </p>
-              <div className="space-y-2">
-                {authMode === "signup" && (
-                  <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="Username" maxLength={24} className="w-full rounded-lg border border-input bg-white/[0.04] px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-ring/60" />
-                )}
-                <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="w-full rounded-lg border border-input bg-white/[0.04] px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-ring/60" />
-                <input type="password" autoComplete={authMode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (min 6)" className="w-full rounded-lg border border-input bg-white/[0.04] px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-ring/60" />
-              </div>
-              <button onClick={() => { setError(null); setAuthMode(authMode === "signup" ? "login" : "signup") }} className="mt-2 text-[11px] text-muted-foreground hover:text-foreground">
-                {authMode === "signup" ? "Already have an account? Log in" : "Need an account? Sign up"}
-              </button>
-            </div>
-          )}
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-border bg-white/[0.02] px-3.5 py-3 text-xs">
+          <Wallet size={14} className="text-muted-foreground" />
+          <span className="text-muted-foreground">From</span>
+          <span className="font-semibold text-foreground">{isOnboarded ? account?.username : "Guest portfolio"}</span>
+          <span className="ml-auto tabular-nums text-muted-foreground">{fmtEur(cash)}</span>
         </div>
 
         {error && <p className="mt-3 rounded-lg bg-danger/15 px-3 py-2 text-xs font-medium text-danger">{error}</p>}
 
         <button
           onClick={confirm}
-          disabled={busy || (!isOnboarded && (!email || password.length < 6))}
-          className={`mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-extrabold transition-opacity ${
-            snap.side === "buy" ? "bg-white text-black" : "bg-danger text-white"
-          } ${busy ? "cursor-not-allowed opacity-50" : "hover:opacity-90"}`}
+          disabled={busy}
+          className={`mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-extrabold transition-opacity ${snap.side === "buy" ? "bg-white text-black" : "bg-danger text-white"} ${busy ? "cursor-not-allowed opacity-50" : "hover:opacity-90"}`}
         >
-          {busy
-            ? "Placing…"
-            : isOnboarded
-              ? snap.type === "limit"
-                ? "Place limit order"
-                : `Confirm ${snap.side}`
-              : authMode === "signup"
-                ? "Create account & place trade"
-                : "Log in & place trade"}
+          {busy ? "Placing…" : snap.type === "limit" ? "Place limit order" : `Confirm ${snap.side}`}
         </button>
-        <p className="mt-3 text-center text-[11px] text-muted-foreground/60">Free simulator · No real money</p>
+        {!isOnboarded && (
+          <p className="mt-3 flex items-center justify-center gap-1 text-center text-[11px] text-muted-foreground/70">
+            <Sparkles size={11} /> Trade now — save it to an account after
+          </p>
+        )}
       </div>
     )
   }
@@ -251,11 +205,9 @@ export default function BuyPanel({
       <div className="mb-4">
         <div className="mb-1.5 flex items-center justify-between">
           <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Shares</label>
-          {isOnboarded && (
-            <button type="button" onClick={() => setShares(String(tab === "buy" ? Math.max(1, maxBuy) : held?.quantity ?? 0))} className="text-[11px] font-medium text-muted-foreground hover:text-foreground">
-              {tab === "buy" ? `Max ${maxBuy}` : `Sell all ${held?.quantity ?? 0}`}
-            </button>
-          )}
+          <button type="button" onClick={() => setShares(String(tab === "buy" ? Math.max(1, maxBuy) : held?.quantity ?? 0))} className="text-[11px] font-medium text-muted-foreground hover:text-foreground">
+            {tab === "buy" ? `Max ${maxBuy}` : `Sell all ${held?.quantity ?? 0}`}
+          </button>
         </div>
         <input type="number" min="0" step="1" value={shares} onChange={(e) => setShares(e.target.value)} className="w-full rounded-lg border border-input bg-white/[0.04] px-3.5 py-2.5 text-[15px] font-semibold tabular-nums text-foreground outline-none focus:border-ring/60" />
       </div>
@@ -267,7 +219,7 @@ export default function BuyPanel({
         <div className="flex justify-between text-[13px] font-bold"><span className="text-foreground">Est. total</span><span className="tabular-nums text-foreground">{fmtPrice(total)}</span></div>
       </div>
 
-      {hydrated && isOnboarded && held && (
+      {hydrated && held && (
         <p className="mb-3 text-right text-[11px] text-muted-foreground">You own {held.quantity} {symbol}</p>
       )}
 

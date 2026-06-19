@@ -62,6 +62,7 @@ interface Ctx {
   hydrated: boolean
   loading: boolean
   isOnboarded: boolean
+  isGuest: boolean
   userId: string | null
   email: string | null
   account: Account | null
@@ -92,6 +93,17 @@ const PortfolioContext = createContext<Ctx | null>(null)
 const nowIso = () => new Date().toISOString()
 const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0)
 const localKey = (uid: string) => `invest.local.${uid}`
+const genId = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
+
+// Guest portfolio — lets logged-out visitors trade locally (€1M) before they
+// sign up. On sign-up the guest trades are replayed into their real account.
+const GUEST_KEY = "invest.guest.v2"
+interface GuestPortfolio {
+  cash: number
+  positions: Position[]
+  transactions: Transaction[]
+}
+const EMPTY_GUEST: GuestPortfolio = { cash: STARTING_BALANCE, positions: [], transactions: [] }
 
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
@@ -99,8 +111,30 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false)
   const [data, setData] = useState<ServerData>(EMPTY_DATA)
   const [local, setLocal] = useState<LocalData>(EMPTY_LOCAL)
+  const [guest, setGuest] = useState<GuestPortfolio>(EMPTY_GUEST)
   const dataRef = useRef(data)
   dataRef.current = data
+  const guestRef = useRef(guest)
+  guestRef.current = guest
+  const buyRef = useRef<Ctx["buy"]>(async () => ({ ok: false, error: "not ready" }))
+  const sellRef = useRef<Ctx["sell"]>(async () => ({ ok: false, error: "not ready" }))
+
+  // Load + persist the guest portfolio (logged-out trading).
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(GUEST_KEY)
+      if (raw) setGuest({ ...EMPTY_GUEST, ...JSON.parse(raw) })
+    } catch {
+      /* ignore */
+    }
+  }, [])
+  useEffect(() => {
+    try {
+      localStorage.setItem(GUEST_KEY, JSON.stringify(guest))
+    } catch {
+      /* ignore */
+    }
+  }, [guest])
 
   const loadLocal = useCallback((uid: string) => {
     try {
@@ -187,6 +221,16 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     // Auto-confirm on → active session. Wait for the DB trigger to provision.
     await new Promise((r) => setTimeout(r, 1600))
     if (res.user) await loadPortfolio(res.user.id)
+    // Replay any guest trades into the new account (chronological order).
+    const g = guestRef.current
+    if (g.transactions.length > 0) {
+      const ordered = [...g.transactions].reverse()
+      for (const t of ordered) {
+        if (t.type === "buy") await buyRef.current(t.symbol, t.name, t.quantity, t.price)
+        else await sellRef.current(t.symbol, t.quantity, t.price)
+      }
+      setGuest(EMPTY_GUEST)
+    }
     return { ok: true }
   }, [loadPortfolio])
 
@@ -215,7 +259,24 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       try {
         const { data: au } = await supabase.auth.getUser()
         const u = au.user
-        if (!u) return { ok: false, error: "Please sign in first." }
+        if (!u) {
+          // Guest trade — local, replayed into the real account on sign-up.
+          const g = guestRef.current
+          const cost = quantity * price
+          if (cost > g.cash) return { ok: false, error: "Insufficient funds." }
+          const positions = [...g.positions]
+          const i = positions.findIndex((p) => p.symbol === symbol)
+          if (i >= 0) {
+            const p = positions[i]
+            const tq = p.quantity + quantity
+            positions[i] = { ...p, quantity: tq, averageCost: (p.quantity * p.averageCost + cost) / tq }
+          } else {
+            positions.push({ symbol, name, exchange, quantity, averageCost: price })
+          }
+          const tx: Transaction = { id: genId(), symbol, name, type: "buy", quantity, price, total: cost, executedAt: Date.now() }
+          setGuest({ cash: g.cash - cost, positions, transactions: [tx, ...g.transactions] })
+          return { ok: true }
+        }
         const { data: pf } = await supabase.from("portfolios").select("id, cash_balance").eq("user_id", u.id).limit(1)
         const portfolio = pf?.[0]
         if (!portfolio) return { ok: false, error: "No portfolio found." }
@@ -248,7 +309,19 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       try {
         const { data: au } = await supabase.auth.getUser()
         const u = au.user
-        if (!u) return { ok: false, error: "Please sign in first." }
+        if (!u) {
+          const g = guestRef.current
+          const positions = [...g.positions]
+          const i = positions.findIndex((p) => p.symbol === symbol)
+          if (i < 0 || positions[i].quantity < quantity) return { ok: false, error: "Insufficient shares." }
+          const p = positions[i]
+          const proceeds = quantity * price
+          if (p.quantity - quantity <= 1e-9) positions.splice(i, 1)
+          else positions[i] = { ...p, quantity: p.quantity - quantity }
+          const tx: Transaction = { id: genId(), symbol, name: p.name, type: "sell", quantity, price, total: proceeds, executedAt: Date.now() }
+          setGuest({ cash: g.cash + proceeds, positions, transactions: [tx, ...g.transactions] })
+          return { ok: true }
+        }
         const { data: pf } = await supabase.from("portfolios").select("id, cash_balance").eq("user_id", u.id).limit(1)
         const portfolio = pf?.[0]
         if (!portfolio) return { ok: false, error: "No portfolio found." }
@@ -273,6 +346,9 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     },
     [loadPortfolio]
   )
+
+  buyRef.current = buy
+  sellRef.current = sell
 
   const placeOrder = useCallback<Ctx["placeOrder"]>((side, symbol, name, quantity, limitPrice) => {
     if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
@@ -315,7 +391,10 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     await loadPortfolio(user.id)
   }, [user, loadPortfolio])
 
-  const positionFor = useCallback((symbol: string) => dataRef.current.positions.find((p) => p.symbol === symbol), [])
+  const positionFor = useCallback((symbol: string) => {
+    const src = dataRef.current.portfolioId ? dataRef.current.positions : guestRef.current.positions
+    return src.find((p) => p.symbol === symbol)
+  }, [])
 
   const toggleWatch = useCallback((symbol: string) => {
     setLocal((l) => ({
@@ -329,12 +408,13 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       loading,
       isOnboarded: !!user,
+      isGuest: !user && guest.transactions.length > 0,
       userId: user?.id ?? null,
       email: user?.email ?? null,
-      account: data.account,
-      cash: data.cash,
-      positions: data.positions,
-      transactions: data.transactions,
+      account: user ? data.account : null,
+      cash: user ? data.cash : guest.cash,
+      positions: user ? data.positions : guest.positions,
+      transactions: user ? data.transactions : guest.transactions,
       watchlist: local.watchlist,
       orders: local.orders,
       signUp,
@@ -350,7 +430,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       toggleWatch,
       reset,
     }),
-    [hydrated, loading, user, data, local, signUp, signIn, signOut, rename, buy, sell, placeOrder, cancelOrder, fillOrders, positionFor, toggleWatch, reset]
+    [hydrated, loading, user, data, guest, local, signUp, signIn, signOut, rename, buy, sell, placeOrder, cancelOrder, fillOrders, positionFor, toggleWatch, reset]
   )
 
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>

@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { ExternalLink, Users, BarChart3, ChevronRight } from 'lucide-react'
 import { SiteNav } from '@/components/site-nav'
 import { PopularStocks } from '@/components/popular-stocks'
+import { CompanyLogo } from '@/components/company-logo'
 import { getFinancials } from '@/lib/financials'
 import { getPopular } from '@/lib/market'
 import { getTickerNews, timeAgo } from '@/lib/news'
@@ -253,24 +254,27 @@ export default async function StockPage({ params }: PageProps) {
 
   // Identity block (passed into the client chart so it sits beside the price).
   const identity = (
-    <div>
-      <div className="mb-2 flex items-center gap-2">
-        <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-foreground/80">
-          {symbol}
-        </span>
-        {details.primary_exchange && (
-          <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-muted-foreground">
-            {details.primary_exchange}
+    <div className="flex items-start gap-3">
+      <CompanyLogo symbol={symbol} size={48} className="mt-0.5" />
+      <div>
+        <div className="mb-2 flex items-center gap-2">
+          <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-foreground/80">
+            {symbol}
           </span>
+          {details.primary_exchange && (
+            <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-muted-foreground">
+              {details.primary_exchange}
+            </span>
+          )}
+          <WatchButton symbol={symbol} />
+        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{details.name}</h1>
+        {details.market_cap != null && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            Market cap <span className="text-foreground/70">{fmtBig(details.market_cap)}</span>
+          </p>
         )}
-        <WatchButton symbol={symbol} />
       </div>
-      <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{details.name}</h1>
-      {details.market_cap != null && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          Market cap <span className="text-foreground/70">{fmtBig(details.market_cap)}</span>
-        </p>
-      )}
     </div>
   )
 

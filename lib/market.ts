@@ -69,6 +69,38 @@ async function fetchSpark(symbol: string): Promise<ChartPoint[]> {
   }
 }
 
+export interface Mover {
+  symbol: string
+  price: number | null
+  changePercent: number | null
+}
+
+async function fetchMovers(direction: "gainers" | "losers"): Promise<Mover[]> {
+  if (!API) return []
+  try {
+    const r = await fetch(
+      `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/${direction}?apiKey=${API}`,
+      { next: { revalidate: 120 } }
+    )
+    if (!r.ok) return []
+    const j = (await r.json()) as { tickers?: SnapshotTicker[] }
+    return (j.tickers ?? [])
+      .slice(0, 6)
+      .map((t) => ({
+        symbol: t.ticker,
+        price: [t.lastTrade?.p, t.day?.c, t.prevDay?.c].find((v) => v != null && v > 0) ?? null,
+        changePercent: t.todaysChangePerc ?? null,
+      }))
+  } catch {
+    return []
+  }
+}
+
+export async function getMovers(): Promise<{ gainers: Mover[]; losers: Mover[] }> {
+  const [gainers, losers] = await Promise.all([fetchMovers("gainers"), fetchMovers("losers")])
+  return { gainers, losers }
+}
+
 export async function getPopular(): Promise<MarketStock[]> {
   const symbols = POPULAR.map((p) => p.symbol)
   const [snap, sparks] = await Promise.all([fetchSnapshot(symbols), Promise.all(symbols.map(fetchSpark))])

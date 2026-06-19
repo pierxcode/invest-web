@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowUpRight, ArrowDownRight, Wallet, PieChart, Plus, Star, ChevronRight } from "lucide-react"
+import { ArrowUpRight, ArrowDownRight, PieChart, Plus, Star, ChevronRight } from "lucide-react"
 import { usePortfolio, holdingsValue, STARTING_BALANCE } from "@/lib/store/portfolio"
 import { computeAchievements } from "@/lib/achievements"
 import type { ChartPoint } from "@/lib/chart/engine"
 import { SiteNav } from "@/components/site-nav"
 import { ShareButton } from "@/components/share-button"
+import { GuestSaveBanner } from "@/components/guest-save-banner"
+import { CompanyLogo } from "@/components/company-logo"
 import { PortfolioChart } from "@/components/portfolio-chart"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
@@ -82,33 +84,16 @@ export default function PortfolioPage() {
     )
   }
 
-  if (!isOnboarded) {
-    return (
-      <main className="min-h-screen bg-background text-foreground antialiased">
-        <SiteNav />
-        <div className="mx-auto max-w-md px-6 py-24 text-center">
-          <span className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card text-foreground">
-            <Wallet size={26} />
-          </span>
-          <h1 className="text-3xl font-semibold tracking-tight text-white">Your portfolio</h1>
-          <p className="mx-auto mt-3 max-w-sm text-muted-foreground">
-            Claim €1,000,000 in virtual cash and start building a portfolio with real market prices — risk-free.
-          </p>
-          <Link href="/onboarding" className="mt-8 inline-block">
-            <Button size="lg">Get started with €1M</Button>
-          </Link>
-        </div>
-      </main>
-    )
-  }
-
   return (
     <main className="min-h-screen bg-background text-foreground antialiased">
       <SiteNav />
       <div className="mx-auto max-w-5xl px-6 pb-24 pt-10">
+        {/* Guest → sign-up prompt */}
+        <GuestSaveBanner />
+
         {/* Header */}
         <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">Hi {account?.username} 👋</p>
+          <p className="text-sm text-muted-foreground">{isOnboarded ? `Hi ${account?.username} 👋` : "Your portfolio · guest"}</p>
           <div className="flex items-center gap-3">
             <Link href="/analytics" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
               Analytics →
@@ -245,9 +230,7 @@ export default function PortfolioPage() {
                     href={`/stocks/${p.symbol}`}
                     className="flex items-center gap-3 rounded-lg px-2 py-2.5 transition-colors hover:bg-white/[0.03]"
                   >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-[11px] font-bold text-muted-foreground">
-                      {p.symbol.slice(0, 2)}
-                    </div>
+                    <CompanyLogo symbol={p.symbol} size={36} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold text-foreground">{p.symbol}</p>
                       <p className="truncate text-xs text-muted-foreground">

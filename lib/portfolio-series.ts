@@ -3,7 +3,7 @@
 // using each symbol's daily closes (carry-forward for gaps).
 
 const API = process.env.POLYGON_API_KEY
-const DAYS = 120
+const DAYS = 365
 
 async function dailyCloses(symbol: string): Promise<{ d: string; c: number }[]> {
   if (!API) return []
@@ -11,7 +11,7 @@ async function dailyCloses(symbol: string): Promise<{ d: string; c: number }[]> 
     const to = new Date().toISOString().slice(0, 10)
     const from = new Date(Date.now() - DAYS * 86_400_000).toISOString().slice(0, 10)
     const r = await fetch(
-      `https://api.polygon.io/v2/aggs/ticker/${symbol}/range/1/day/${from}/${to}?adjusted=true&sort=asc&limit=200&apiKey=${API}`,
+      `https://api.polygon.io/v2/aggs/ticker/${symbol}/range/1/day/${from}/${to}?adjusted=true&sort=asc&limit=400&apiKey=${API}`,
       { next: { revalidate: 3600 } }
     )
     const j = (await r.json()) as { results?: { t: number; c: number }[] }

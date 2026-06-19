@@ -1,6 +1,7 @@
 import Link from "next/link"
 import type { MarketStock } from "@/lib/market"
 import { Sparkline } from "@/components/chart/sparkline"
+import { CompanyLogo } from "@/components/company-logo"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 
@@ -13,8 +14,9 @@ export function PopularStocks({ stocks }: { stocks: MarketStock[] }) {
         return (
           <Link key={s.symbol} href={`/stocks/${s.symbol}`} className="block">
             <Card className="flex items-center justify-between gap-4 p-4 transition-colors hover:border-zinc-700">
-              <div className="flex items-center gap-4">
-                <span className="w-5 text-right font-mono text-sm text-muted-foreground">{i + 1}</span>
+              <div className="flex items-center gap-3">
+                <span className="w-4 text-right font-mono text-sm text-muted-foreground">{i + 1}</span>
+                <CompanyLogo symbol={s.symbol} size={38} />
                 <div>
                   <div className="font-semibold text-foreground">{s.symbol}</div>
                   <div className="text-sm text-muted-foreground">{s.name}</div>
