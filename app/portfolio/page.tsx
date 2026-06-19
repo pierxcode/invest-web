@@ -7,6 +7,7 @@ import { usePortfolio, holdingsValue, STARTING_BALANCE } from "@/lib/store/portf
 import { computeAchievements } from "@/lib/achievements"
 import type { ChartPoint } from "@/lib/chart/engine"
 import { SiteNav } from "@/components/site-nav"
+import { ShareButton } from "@/components/share-button"
 import { PortfolioChart } from "@/components/portfolio-chart"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
@@ -108,9 +109,12 @@ export default function PortfolioPage() {
         {/* Header */}
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted-foreground">Hi {account?.username} 👋</p>
-          <Link href="/analytics" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-            Analytics →
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/analytics" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Analytics →
+            </Link>
+            <ShareButton />
+          </div>
         </div>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <div>

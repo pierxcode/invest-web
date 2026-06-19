@@ -1,4 +1,5 @@
-import { STARTING_BALANCE, type Position, type Transaction } from "@/lib/store/portfolio"
+import { STARTING_BALANCE } from "@/lib/constants"
+import type { Position, Transaction } from "@/lib/store/portfolio"
 
 export interface Badge {
   id: string

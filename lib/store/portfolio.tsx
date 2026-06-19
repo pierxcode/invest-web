@@ -3,12 +3,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import type { User } from "@supabase/supabase-js"
 import { supabase } from "@/lib/supabase/client"
+import { STARTING_BALANCE } from "@/lib/constants"
 
 // Supabase-backed portfolio. Auth + cash/positions/transactions live in the
 // same tables as the iOS app (a DB trigger creates a €1,000,000 portfolio on
 // signup). Watchlist + resting limit orders are kept locally per user.
 
-export const STARTING_BALANCE = 1_000_000
+export { STARTING_BALANCE }
 
 export interface Position {
   symbol: string
@@ -61,6 +62,7 @@ interface Ctx {
   hydrated: boolean
   loading: boolean
   isOnboarded: boolean
+  userId: string | null
   email: string | null
   account: Account | null
   cash: number
@@ -205,56 +207,71 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
     setData((d) => (d.account ? { ...d, account: { ...d.account, username: u } } : d))
   }, [user])
 
+  // Trades fetch the user + portfolio + position fresh from the DB so they work
+  // correctly the instant after sign-up (no dependence on React-state timing).
   const buy = useCallback<Ctx["buy"]>(
     async (symbol, name, quantity, price, exchange) => {
-      const d = dataRef.current
       if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
-      if (!user || !d.portfolioId) return { ok: false, error: "Please sign in first." }
-      const cost = quantity * price
-      if (cost > d.cash) return { ok: false, error: "Insufficient funds." }
       try {
-        await supabase.from("transactions").insert({ portfolio_id: d.portfolioId, symbol, name, type: "buy", quantity, price, total: cost })
-        const existing = d.positions.find((p) => p.symbol === symbol)
-        if (existing) {
-          const tq = existing.quantity + quantity
-          const navg = (existing.quantity * existing.averageCost + cost) / tq
-          await supabase.from("positions").update({ quantity: tq, average_cost: navg, updated_at: nowIso() }).eq("portfolio_id", d.portfolioId).eq("symbol", symbol)
+        const { data: au } = await supabase.auth.getUser()
+        const u = au.user
+        if (!u) return { ok: false, error: "Please sign in first." }
+        const { data: pf } = await supabase.from("portfolios").select("id, cash_balance").eq("user_id", u.id).limit(1)
+        const portfolio = pf?.[0]
+        if (!portfolio) return { ok: false, error: "No portfolio found." }
+        const cash = Number(portfolio.cash_balance) || 0
+        const cost = quantity * price
+        if (cost > cash) return { ok: false, error: "Insufficient funds." }
+        const { data: exRows } = await supabase.from("positions").select("quantity, average_cost").eq("portfolio_id", portfolio.id).eq("symbol", symbol).limit(1)
+        const ex = exRows?.[0]
+        await supabase.from("transactions").insert({ portfolio_id: portfolio.id, symbol, name, type: "buy", quantity, price, total: cost })
+        if (ex) {
+          const tq = (Number(ex.quantity) || 0) + quantity
+          const navg = ((Number(ex.quantity) || 0) * (Number(ex.average_cost) || 0) + cost) / tq
+          await supabase.from("positions").update({ quantity: tq, average_cost: navg, updated_at: nowIso() }).eq("portfolio_id", portfolio.id).eq("symbol", symbol)
         } else {
-          await supabase.from("positions").insert({ portfolio_id: d.portfolioId, symbol, name, exchange: exchange ?? "", currency: "USD", quantity, average_cost: price })
+          await supabase.from("positions").insert({ portfolio_id: portfolio.id, symbol, name, exchange: exchange ?? "", currency: "USD", quantity, average_cost: price })
         }
-        await supabase.from("portfolios").update({ cash_balance: d.cash - cost, updated_at: nowIso() }).eq("id", d.portfolioId)
-        await loadPortfolio(user.id)
+        await supabase.from("portfolios").update({ cash_balance: cash - cost, updated_at: nowIso() }).eq("id", portfolio.id)
+        await loadPortfolio(u.id)
         return { ok: true }
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : "Trade failed." }
       }
     },
-    [user, loadPortfolio]
+    [loadPortfolio]
   )
 
   const sell = useCallback<Ctx["sell"]>(
     async (symbol, quantity, price) => {
-      const d = dataRef.current
       if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
-      if (!user || !d.portfolioId) return { ok: false, error: "Please sign in first." }
-      const existing = d.positions.find((p) => p.symbol === symbol)
-      if (!existing || existing.quantity < quantity) return { ok: false, error: "Insufficient shares." }
-      const proceeds = quantity * price
       try {
-        await supabase.from("transactions").insert({ portfolio_id: d.portfolioId, symbol, name: existing.name, type: "sell", quantity, price, total: proceeds })
-        if (existing.quantity - quantity <= 1e-9) {
-          await supabase.from("positions").delete().eq("portfolio_id", d.portfolioId).eq("symbol", symbol)
+        const { data: au } = await supabase.auth.getUser()
+        const u = au.user
+        if (!u) return { ok: false, error: "Please sign in first." }
+        const { data: pf } = await supabase.from("portfolios").select("id, cash_balance").eq("user_id", u.id).limit(1)
+        const portfolio = pf?.[0]
+        if (!portfolio) return { ok: false, error: "No portfolio found." }
+        const cash = Number(portfolio.cash_balance) || 0
+        const { data: exRows } = await supabase.from("positions").select("quantity, name").eq("portfolio_id", portfolio.id).eq("symbol", symbol).limit(1)
+        const ex = exRows?.[0]
+        const exQty = Number(ex?.quantity) || 0
+        if (!ex || exQty < quantity) return { ok: false, error: "Insufficient shares." }
+        const proceeds = quantity * price
+        await supabase.from("transactions").insert({ portfolio_id: portfolio.id, symbol, name: ex.name ?? symbol, type: "sell", quantity, price, total: proceeds })
+        if (exQty - quantity <= 1e-9) {
+          await supabase.from("positions").delete().eq("portfolio_id", portfolio.id).eq("symbol", symbol)
         } else {
-          await supabase.from("positions").update({ quantity: existing.quantity - quantity, updated_at: nowIso() }).eq("portfolio_id", d.portfolioId).eq("symbol", symbol)
+          await supabase.from("positions").update({ quantity: exQty - quantity, updated_at: nowIso() }).eq("portfolio_id", portfolio.id).eq("symbol", symbol)
         }
-        await supabase.from("portfolios").update({ cash_balance: d.cash + proceeds, updated_at: nowIso() }).eq("id", d.portfolioId)
-        await loadPortfolio(user.id)
+        await supabase.from("portfolios").update({ cash_balance: cash + proceeds, updated_at: nowIso() }).eq("id", portfolio.id)
+        await loadPortfolio(u.id)
         return { ok: true }
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : "Trade failed." }
       }
     },
-    [user, loadPortfolio]
+    [loadPortfolio]
   )
 
   const placeOrder = useCallback<Ctx["placeOrder"]>((side, symbol, name, quantity, limitPrice) => {
@@ -312,6 +329,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       hydrated,
       loading,
       isOnboarded: !!user,
+      userId: user?.id ?? null,
       email: user?.email ?? null,
       account: data.account,
       cash: data.cash,

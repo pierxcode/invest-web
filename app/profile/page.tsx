@@ -8,6 +8,7 @@ import { usePortfolio } from "@/lib/store/portfolio"
 import { usePortfolioValue } from "@/lib/store/use-portfolio-value"
 import { computeAchievements } from "@/lib/achievements"
 import { SiteNav } from "@/components/site-nav"
+import { ShareButton } from "@/components/share-button"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
@@ -75,12 +76,15 @@ export default function ProfilePage() {
               {email ? <>{email} · </> : null}Member since {memberSince}
             </p>
           </div>
-          <button
-            onClick={async () => { await signOut(); router.push("/") }}
-            className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-          >
-            <LogOut size={14} /> Log out
-          </button>
+          <div className="flex items-center gap-2">
+            <ShareButton />
+            <button
+              onClick={async () => { await signOut(); router.push("/") }}
+              className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <LogOut size={14} /> Log out
+            </button>
+          </div>
         </div>
 
         {/* Level strip */}
