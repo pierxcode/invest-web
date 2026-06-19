@@ -27,7 +27,7 @@ function fmtDur(m: number) {
   return h > 0 ? `${h}h ${mm}m` : `${mm}m`
 }
 
-export function MarketStatus() {
+export function MarketStatus({ compact = false }: { compact?: boolean }) {
   const [now, setNow] = useState<Date | null>(null)
   useEffect(() => {
     setNow(new Date())
@@ -35,7 +35,7 @@ export function MarketStatus() {
     return () => clearInterval(id)
   }, [])
 
-  if (!now) return <div className="h-[78px] animate-pulse rounded-2xl border border-border bg-card" />
+  if (!now) return <div className={`${compact ? "h-9 w-44" : "h-[78px]"} animate-pulse rounded-xl border border-border bg-card`} />
 
   const { dayIdx, mins } = etInfo(now)
   const weekday = dayIdx >= 1 && dayIdx <= 5
@@ -60,12 +60,26 @@ export function MarketStatus() {
     sub = `Opens ${next} 9:30 AM ET`
   }
 
+  const dotEl = (
+    <span className="relative flex h-2.5 w-2.5">
+      {isOpen && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${dot} opacity-70`} />}
+      <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${dot}`} />
+    </span>
+  )
+
+  if (compact) {
+    return (
+      <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2">
+        {dotEl}
+        <span className="text-xs font-semibold text-foreground">{label}</span>
+        <span className="truncate text-[11px] text-muted-foreground">· {sub}</span>
+      </div>
+    )
+  }
+
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-5 py-4">
-      <span className="relative flex h-2.5 w-2.5">
-        {isOpen && <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${dot} opacity-70`} />}
-        <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${dot}`} />
-      </span>
+      {dotEl}
       <div>
         <p className="text-sm font-semibold text-foreground">{label}</p>
         <p className="text-xs text-muted-foreground">{sub}</p>

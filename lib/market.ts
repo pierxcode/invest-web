@@ -122,8 +122,8 @@ const MOVER_UNIVERSE: StockDef[] = [
   { symbol: "ADBE", name: "Adobe" },
 ]
 
-export async function getMovers(): Promise<{ gainers: Mover[]; losers: Mover[] }> {
-  const all = await getStocks(MOVER_UNIVERSE)
+export async function getMovers(region: Region = "us"): Promise<{ gainers: Mover[]; losers: Mover[] }> {
+  const all = await getStocks(region === "eu" ? EU_POPULAR : MOVER_UNIVERSE)
   const ranked = all
     .filter((s) => s.changePercent != null)
     .sort((a, b) => (b.changePercent ?? 0) - (a.changePercent ?? 0))
@@ -162,8 +162,45 @@ export async function getStocks(defs: StockDef[]): Promise<MarketStock[]> {
   })
 }
 
-export function getPopular(): Promise<MarketStock[]> {
-  return getStocks(POPULAR)
+export type Region = "us" | "eu"
+
+// Europe via US-listed ADRs/ETFs (what the data plan covers).
+const EU_POPULAR: StockDef[] = [
+  { symbol: "ASML", name: "ASML", desc: "Dutch maker of EUV chip-making machines." },
+  { symbol: "SAP", name: "SAP", desc: "German enterprise software leader." },
+  { symbol: "NVO", name: "Novo Nordisk", desc: "Danish pharma behind Ozempic & Wegovy." },
+  { symbol: "SHEL", name: "Shell", desc: "British oil & gas supermajor." },
+  { symbol: "AZN", name: "AstraZeneca", desc: "UK-Swedish pharmaceutical giant." },
+  { symbol: "NVS", name: "Novartis", desc: "Swiss pharmaceutical company." },
+  { symbol: "HSBC", name: "HSBC", desc: "Global bank headquartered in London." },
+  { symbol: "UL", name: "Unilever", desc: "British consumer-goods conglomerate." },
+  { symbol: "TTE", name: "TotalEnergies", desc: "French integrated energy major." },
+  { symbol: "SNY", name: "Sanofi", desc: "French pharmaceutical company." },
+  { symbol: "SPOT", name: "Spotify", desc: "Swedish audio-streaming leader." },
+  { symbol: "STLA", name: "Stellantis", desc: "Carmaker behind Jeep, Fiat, Peugeot." },
+  { symbol: "BUD", name: "AB InBev", desc: "The world's largest brewer (Belgium)." },
+  { symbol: "DEO", name: "Diageo", desc: "British spirits giant (Guinness, Johnnie Walker)." },
+  { symbol: "RELX", name: "RELX", desc: "UK analytics and information group." },
+  { symbol: "PHG", name: "Philips", desc: "Dutch health-technology company." },
+  { symbol: "ERIC", name: "Ericsson", desc: "Swedish telecom-equipment maker." },
+  { symbol: "BTI", name: "BAT", desc: "British American Tobacco." },
+  { symbol: "RYAAY", name: "Ryanair", desc: "Irish low-cost airline." },
+  { symbol: "ING", name: "ING Groep", desc: "Dutch multinational bank." },
+]
+
+const EU_WORLD: StockDef[] = [
+  { symbol: "VGK", name: "Europe" },
+  { symbol: "EZU", name: "Eurozone" },
+  { symbol: "EWU", name: "UK · FTSE 100" },
+  { symbol: "EWG", name: "Germany · DAX" },
+  { symbol: "EWQ", name: "France · CAC 40" },
+  { symbol: "EWI", name: "Italy" },
+  { symbol: "EWP", name: "Spain" },
+  { symbol: "EWN", name: "Netherlands" },
+]
+
+export function getPopular(region: Region = "us"): Promise<MarketStock[]> {
+  return getStocks(region === "eu" ? EU_POPULAR : POPULAR)
 }
 
 // Index/commodity ETF proxies, shown with friendly names.
@@ -191,8 +228,8 @@ const ETFS: StockDef[] = [
   { symbol: "ARKK", name: "ARK Innovation", desc: "Disruptive-innovation growth stocks." },
 ]
 
-export function getWorldMarkets(): Promise<MarketStock[]> {
-  return getStocks(WORLD)
+export function getWorldMarkets(region: Region = "us"): Promise<MarketStock[]> {
+  return getStocks(region === "eu" ? EU_WORLD : WORLD)
 }
 
 export function getTopETFs(): Promise<MarketStock[]> {

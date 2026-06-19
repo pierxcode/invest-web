@@ -1,13 +1,14 @@
 import Link from "next/link"
 import type { Metadata } from "next"
 import { ArrowUpRight, ArrowDownRight } from "lucide-react"
-import { getPopular, getMovers, getWorldMarkets, getTopETFs, getStocks, sentimentFrom } from "@/lib/market"
+import { getPopular, getMovers, getWorldMarkets, getTopETFs, getStocks, sentimentFrom, type Region } from "@/lib/market"
 import type { Mover } from "@/lib/market"
 import { INDUSTRIES } from "@/lib/industries"
 import { SiteNav } from "@/components/site-nav"
 import { StockSearch } from "@/components/stock-search"
 import { MarketStatus } from "@/components/market-status"
 import { SentimentGauge } from "@/components/sentiment-gauge"
+import { RegionToggle } from "@/components/region-toggle"
 import { IndustryTiles } from "@/components/industry-tiles"
 import { PopularGrid } from "@/components/popular-grid"
 import { StockCard } from "@/components/stock-card"
@@ -20,7 +21,11 @@ export const revalidate = 120
 
 export const metadata: Metadata = {
   title: "Markets — Invest",
-  description: "Search stocks, browse industries, indices, ETFs, today's movers, and market sentiment.",
+  description: "Search stocks, browse industries, indices, ETFs, today's movers, and market sentiment — US & Europe.",
+}
+
+interface Props {
+  searchParams: Promise<{ region?: string }>
 }
 
 function MoverList({ title, movers, up }: { title: string; movers: Mover[]; up: boolean }) {
@@ -47,11 +52,14 @@ function MoverList({ title, movers, up }: { title: string; movers: Mover[]; up: 
   )
 }
 
-export default async function MarketPage() {
+export default async function MarketPage({ searchParams }: Props) {
+  const { region: rp } = await searchParams
+  const region: Region = rp === "eu" ? "eu" : "us"
+
   const [stocks, movers, world, etfs, industryStocks] = await Promise.all([
-    getPopular(),
-    getMovers(),
-    getWorldMarkets(),
+    getPopular(region),
+    getMovers(region),
+    getWorldMarkets(region),
     getTopETFs(),
     getStocks(INDUSTRIES.map((i) => ({ symbol: i.proxy, name: i.name }))),
   ])
@@ -64,19 +72,26 @@ export default async function MarketPage() {
       <SiteNav />
 
       <div className="mx-auto max-w-5xl px-6 py-12">
-        <header className="mb-6">
-          <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">The Market</p>
-          <h1 className="text-4xl font-semibold tracking-tight text-white">Find your next stock</h1>
-        </header>
+        {/* Header: title + region + compact status/sentiment */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">The Market</p>
+            <h1 className="text-4xl font-semibold tracking-tight text-white">Find your next stock</h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <RegionToggle region={region} />
+            <MarketStatus compact />
+            <SentimentGauge value={sentiment} compact />
+          </div>
+        </div>
 
-        <div className="mb-6">
+        {/* Search */}
+        <div className="mb-12">
           <StockSearch />
         </div>
 
-        <div className="mb-12 grid items-start gap-4 sm:grid-cols-[1fr_240px]">
-          <MarketStatus />
-          <SentimentGauge value={sentiment} />
-        </div>
+        {/* AI market report — first section */}
+        <MarketReport region={region} />
 
         <RecentlyViewed />
 
@@ -87,21 +102,14 @@ export default async function MarketPage() {
           <IndustryTiles changes={industryChanges} />
         </section>
 
-        {/* Markets around the world */}
-        <section className="mb-12">
-          <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">Markets around the world</h2>
-          <p className="mb-4 text-sm text-muted-foreground">Major indices and commodities.</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {world.map((s) => (
-              <IndexCard key={s.symbol} s={s} />
-            ))}
-          </div>
-        </section>
-
         {/* Popular */}
         <section className="mb-12">
-          <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">Popular on Invest</h2>
-          <p className="mb-4 text-sm text-muted-foreground">The most-watched names right now.</p>
+          <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">
+            Popular {region === "eu" ? "in Europe" : "on Invest"}
+          </h2>
+          <p className="mb-4 text-sm text-muted-foreground">
+            {region === "eu" ? "Leading European names (US-listed)." : "The most-watched names right now."}
+          </p>
           <PopularGrid stocks={stocks} />
         </section>
 
@@ -125,8 +133,18 @@ export default async function MarketPage() {
           </div>
         </section>
 
-        {/* AI market report */}
-        <MarketReport />
+        {/* Markets around the world — below movers */}
+        <section>
+          <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">
+            Markets around {region === "eu" ? "Europe" : "the world"}
+          </h2>
+          <p className="mb-4 text-sm text-muted-foreground">Major indices and commodities.</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {world.map((s) => (
+              <IndexCard key={s.symbol} s={s} />
+            ))}
+          </div>
+        </section>
       </div>
     </main>
   )

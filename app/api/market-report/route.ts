@@ -17,8 +17,9 @@ const FALLBACK: Card[] = [
   { title: "Markets in focus", body: "Investors are weighing earnings and macro data as the session unfolds.", tone: "neutral" },
 ]
 
-export async function GET() {
-  const movers = await getMovers()
+export async function GET(req: Request) {
+  const region = new URL(req.url).searchParams.get("region") === "eu" ? "eu" : "us"
+  const movers = await getMovers(region)
   const gainers = movers.gainers.map((m) => `${m.symbol} ${m.changePercent != null ? m.changePercent.toFixed(1) + "%" : ""}`).join(", ")
   const losers = movers.losers.map((m) => `${m.symbol} ${m.changePercent != null ? m.changePercent.toFixed(1) + "%" : ""}`).join(", ")
 

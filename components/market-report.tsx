@@ -11,15 +11,15 @@ interface Card {
   ticker?: string
 }
 
-export function MarketReport() {
+export function MarketReport({ region = "us" }: { region?: string }) {
   const [cards, setCards] = useState<Card[] | null>(null)
 
   useEffect(() => {
-    fetch("/api/market-report")
+    fetch(`/api/market-report?region=${region}`)
       .then((r) => r.json())
       .then((j) => setCards(j.cards ?? []))
       .catch(() => setCards([]))
-  }, [])
+  }, [region])
 
   return (
     <section className="mb-12">

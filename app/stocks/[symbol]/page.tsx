@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
 import { ExternalLink, Users, BarChart3, ChevronRight } from 'lucide-react'
 import { SiteNav } from '@/components/site-nav'
-import { PopularStocks } from '@/components/popular-stocks'
+import { StockCard } from '@/components/stock-card'
 import { CompanyLogo } from '@/components/company-logo'
 import { RecentlyViewedRecorder } from '@/components/recently-viewed'
 import { getFinancials } from '@/lib/financials'
@@ -511,13 +511,17 @@ export default async function StockPage({ params }: PageProps) {
                 ))}
               </div>
 
-              {/* Related — price + chart preview, like the market grid */}
+              {/* Related — uniform cards that fit the column */}
               {relatedStocks.length > 0 && (
                 <div>
                   <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
                     More stocks to practice
                   </p>
-                  <PopularStocks stocks={relatedStocks} />
+                  <div className="grid items-stretch gap-3 sm:grid-cols-2">
+                    {relatedStocks.map((s) => (
+                      <StockCard key={s.symbol} s={s} />
+                    ))}
+                  </div>
                 </div>
               )}
 

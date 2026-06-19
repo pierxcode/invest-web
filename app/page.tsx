@@ -3,7 +3,6 @@ import { Check } from "lucide-react"
 import { getPopular } from "@/lib/market"
 import { SiteNav } from "@/components/site-nav"
 import { FeatureBento } from "@/components/feature-bento"
-import { HeroNetwork } from "@/components/hero-network"
 import { InvestLogo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -38,12 +37,6 @@ export default async function Home() {
           className="pointer-events-none absolute left-1/2 top-[-20%] h-[520px] w-[820px] -translate-x-1/2 rounded-full opacity-25"
           style={{ background: "radial-gradient(circle, rgba(0,112,243,0.5) 0%, transparent 70%)", filter: "blur(90px)" }}
         />
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{ maskImage: "radial-gradient(ellipse at center, transparent 22%, black 72%)", WebkitMaskImage: "radial-gradient(ellipse at center, transparent 22%, black 72%)" }}
-        >
-          <HeroNetwork />
-        </div>
         <div className="relative mx-auto max-w-3xl px-6 pb-20 pt-24 text-center">
           <Badge variant="success" className="mb-6">● Real-time market data</Badge>
           <h1 className="text-5xl font-semibold leading-[1.04] tracking-tight text-white sm:text-6xl">
@@ -57,9 +50,9 @@ export default async function Home() {
             <Link href="/onboarding">
               <Button size="lg">Start with €1M free</Button>
             </Link>
-            <a href="#market">
+            <Link href="/market">
               <Button variant="outline" size="lg">Explore the market</Button>
-            </a>
+            </Link>
           </div>
 
           <div className="mx-auto mt-14 grid max-w-2xl grid-cols-2 gap-3 sm:grid-cols-4">
@@ -208,7 +201,7 @@ export default async function Home() {
           Stock Market Simulator — no real money is used or at risk. For educational purposes only.
         </p>
         <div className="mt-5 flex justify-center gap-6 text-sm">
-          {[["Market", "/market"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Support", "/support"], ["Design", "/design"]].map(([label, href]) => (
+          {[["Market", "/market"], ["For Educators", "/stock-market-simulator-for-universities"], ["Privacy", "/privacy"], ["Terms", "/terms"], ["Support", "/support"], ["Design", "/design"]].map(([label, href]) => (
             <a key={label} href={href} className="text-muted-foreground transition-colors hover:text-foreground">
               {label}
             </a>
