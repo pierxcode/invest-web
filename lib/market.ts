@@ -102,30 +102,36 @@ export interface Mover {
   changePercent: number | null
 }
 
-async function fetchMovers(direction: "gainers" | "losers"): Promise<Mover[]> {
-  if (!API) return []
-  try {
-    const r = await fetch(
-      `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/${direction}?apiKey=${API}`,
-      { next: { revalidate: 120 } }
-    )
-    if (!r.ok) return []
-    const j = (await r.json()) as { tickers?: SnapshotTicker[] }
-    return (j.tickers ?? [])
-      .slice(0, 6)
-      .map((t) => ({
-        symbol: t.ticker,
-        price: [t.lastTrade?.p, t.day?.c, t.prevDay?.c].find((v) => v != null && v > 0) ?? null,
-        changePercent: t.todaysChangePerc ?? null,
-      }))
-  } catch {
-    return []
-  }
-}
+// Universe to rank for movers. Aggregates-derived (the gainers/losers snapshot
+// endpoints return nothing on limited plans), so this always works.
+const MOVER_UNIVERSE: StockDef[] = [
+  ...POPULAR,
+  { symbol: "SMCI", name: "Super Micro" },
+  { symbol: "MU", name: "Micron" },
+  { symbol: "INTC", name: "Intel" },
+  { symbol: "UBER", name: "Uber" },
+  { symbol: "SHOP", name: "Shopify" },
+  { symbol: "SOFI", name: "SoFi" },
+  { symbol: "MARA", name: "Marathon Digital" },
+  { symbol: "RIVN", name: "Rivian" },
+  { symbol: "F", name: "Ford" },
+  { symbol: "BABA", name: "Alibaba" },
+  { symbol: "DIS", name: "Disney" },
+  { symbol: "PYPL", name: "PayPal" },
+  { symbol: "CRM", name: "Salesforce" },
+  { symbol: "ADBE", name: "Adobe" },
+]
 
 export async function getMovers(): Promise<{ gainers: Mover[]; losers: Mover[] }> {
-  const [gainers, losers] = await Promise.all([fetchMovers("gainers"), fetchMovers("losers")])
-  return { gainers, losers }
+  const all = await getStocks(MOVER_UNIVERSE)
+  const ranked = all
+    .filter((s) => s.changePercent != null)
+    .sort((a, b) => (b.changePercent ?? 0) - (a.changePercent ?? 0))
+  const toMover = (s: MarketStock): Mover => ({ symbol: s.symbol, price: s.price, changePercent: s.changePercent })
+  return {
+    gainers: ranked.slice(0, 6).map(toMover),
+    losers: ranked.slice(-6).reverse().map(toMover),
+  }
 }
 
 export async function getStocks(defs: StockDef[]): Promise<MarketStock[]> {
