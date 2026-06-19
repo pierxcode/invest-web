@@ -8,22 +8,49 @@ const API = process.env.POLYGON_API_KEY
 export interface MarketStock {
   symbol: string
   name: string
+  desc?: string
   price: number | null
   changePercent: number | null
   spark: ChartPoint[]
 }
 
-const POPULAR: { symbol: string; name: string }[] = [
-  { symbol: "AAPL", name: "Apple" },
-  { symbol: "MSFT", name: "Microsoft" },
-  { symbol: "NVDA", name: "NVIDIA" },
-  { symbol: "AMZN", name: "Amazon" },
-  { symbol: "GOOGL", name: "Alphabet" },
-  { symbol: "META", name: "Meta Platforms" },
-  { symbol: "TSLA", name: "Tesla" },
-  { symbol: "AMD", name: "Advanced Micro Devices" },
-  { symbol: "NFLX", name: "Netflix" },
-  { symbol: "PLTR", name: "Palantir" },
+export interface StockDef {
+  symbol: string
+  name: string
+  desc?: string
+}
+
+const POPULAR: StockDef[] = [
+  { symbol: "AAPL", name: "Apple", desc: "Designs the iPhone, Mac, and a huge services ecosystem." },
+  { symbol: "MSFT", name: "Microsoft", desc: "Windows, Office, Azure cloud, and enterprise software." },
+  { symbol: "NVDA", name: "NVIDIA", desc: "The leading designer of AI and gaming GPUs." },
+  { symbol: "AMZN", name: "Amazon", desc: "E-commerce giant and the largest cloud provider (AWS)." },
+  { symbol: "GOOGL", name: "Alphabet", desc: "Google Search, YouTube, Android, and cloud." },
+  { symbol: "META", name: "Meta Platforms", desc: "Facebook, Instagram, WhatsApp, and the metaverse." },
+  { symbol: "TSLA", name: "Tesla", desc: "Electric vehicles, energy storage, and autonomy." },
+  { symbol: "AMD", name: "Advanced Micro Devices", desc: "Designs CPUs and GPUs rivaling Intel and NVIDIA." },
+  { symbol: "NFLX", name: "Netflix", desc: "The world's largest streaming subscription service." },
+  { symbol: "PLTR", name: "Palantir", desc: "Big-data analytics software for governments and enterprise." },
+  { symbol: "AVGO", name: "Broadcom", desc: "Semiconductors and infrastructure software." },
+  { symbol: "ORCL", name: "Oracle", desc: "Databases, enterprise software, and cloud services." },
+  { symbol: "CRM", name: "Salesforce", desc: "Cloud-based customer relationship management software." },
+  { symbol: "ADBE", name: "Adobe", desc: "Creative software (Photoshop) and digital documents." },
+  { symbol: "QCOM", name: "Qualcomm", desc: "Mobile chipsets and wireless technology patents." },
+  { symbol: "JPM", name: "JPMorgan Chase", desc: "The largest US bank by assets." },
+  { symbol: "V", name: "Visa", desc: "Global payments network powering card transactions." },
+  { symbol: "MA", name: "Mastercard", desc: "Global payments and card processing network." },
+  { symbol: "BAC", name: "Bank of America", desc: "One of the largest US consumer banks." },
+  { symbol: "DIS", name: "Disney", desc: "Media, streaming (Disney+), theme parks, and films." },
+  { symbol: "KO", name: "Coca-Cola", desc: "The world's largest beverage company." },
+  { symbol: "PEP", name: "PepsiCo", desc: "Snacks (Frito-Lay) and beverages worldwide." },
+  { symbol: "NKE", name: "Nike", desc: "The world's largest athletic footwear and apparel brand." },
+  { symbol: "MCD", name: "McDonald's", desc: "The largest fast-food restaurant chain globally." },
+  { symbol: "COST", name: "Costco", desc: "Membership warehouse retail club." },
+  { symbol: "WMT", name: "Walmart", desc: "The world's largest retailer by revenue." },
+  { symbol: "XOM", name: "ExxonMobil", desc: "Integrated oil and gas supermajor." },
+  { symbol: "CVX", name: "Chevron", desc: "Integrated oil and gas major." },
+  { symbol: "BA", name: "Boeing", desc: "Builds commercial jets and defense systems." },
+  { symbol: "COIN", name: "Coinbase", desc: "The largest US cryptocurrency exchange." },
 ]
 
 interface SnapshotTicker {
@@ -101,11 +128,11 @@ export async function getMovers(): Promise<{ gainers: Mover[]; losers: Mover[] }
   return { gainers, losers }
 }
 
-export async function getPopular(): Promise<MarketStock[]> {
-  const symbols = POPULAR.map((p) => p.symbol)
+export async function getStocks(defs: StockDef[]): Promise<MarketStock[]> {
+  const symbols = defs.map((p) => p.symbol)
   const [snap, sparks] = await Promise.all([fetchSnapshot(symbols), Promise.all(symbols.map(fetchSpark))])
 
-  return POPULAR.map((p, i) => {
+  return defs.map((p, i) => {
     const s = snap[p.symbol]
     const spark = sparks[i] ?? []
     const lastClose = spark.length ? spark[spark.length - 1].v : null
@@ -125,6 +152,21 @@ export async function getPopular(): Promise<MarketStock[]> {
           ? ((price - prevClose) / prevClose) * 100
           : null
 
-    return { symbol: p.symbol, name: p.name, price, changePercent, spark }
+    return { symbol: p.symbol, name: p.name, desc: p.desc, price, changePercent, spark }
   })
+}
+
+export function getPopular(): Promise<MarketStock[]> {
+  return getStocks(POPULAR)
+}
+
+/** Quick market sentiment 0–100 (Fear→Greed) from a set of stocks' day moves. */
+export function sentimentFrom(stocks: MarketStock[]): number {
+  const withChange = stocks.filter((s) => s.changePercent != null)
+  if (withChange.length === 0) return 50
+  const upFrac = withChange.filter((s) => (s.changePercent ?? 0) >= 0).length / withChange.length
+  const avg = withChange.reduce((sum, s) => sum + (s.changePercent ?? 0), 0) / withChange.length
+  // Blend breadth (how many up) with magnitude (avg move), centered at 50.
+  const score = 50 + (upFrac - 0.5) * 80 + Math.max(-15, Math.min(15, avg * 6))
+  return Math.round(Math.max(2, Math.min(98, score)))
 }

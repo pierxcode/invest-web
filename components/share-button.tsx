@@ -6,28 +6,29 @@ import { usePortfolio } from "@/lib/store/portfolio"
 
 /** Shares the signed-in user's public portfolio page (Web Share API → clipboard). */
 export function ShareButton({ className }: { className?: string }) {
-  const { userId, account, isOnboarded } = usePortfolio()
+  const { userId, isOnboarded } = usePortfolio()
   const [copied, setCopied] = useState(false)
   if (!isOnboarded || !userId) return null
 
   async function share() {
     const url = `${window.location.origin}/p/${userId}`
-    const title = `${account?.username ?? "My"} portfolio on Invest`
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, text: "Check out my portfolio on Invest", url })
-        return
-      } catch {
-        /* user cancelled or unsupported — fall through to copy */
-      }
-    }
     try {
       await navigator.clipboard.writeText(url)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
     } catch {
-      /* ignore */
+      // Fallback for older browsers
+      const el = document.createElement("textarea")
+      el.value = url
+      document.body.appendChild(el)
+      el.select()
+      try {
+        document.execCommand("copy")
+      } catch {
+        /* ignore */
+      }
+      document.body.removeChild(el)
     }
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
   }
 
   return (
