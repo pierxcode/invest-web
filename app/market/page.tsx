@@ -14,7 +14,13 @@ import { PopularGrid } from "@/components/popular-grid"
 import { StockCard } from "@/components/stock-card"
 import { IndexCard } from "@/components/index-card"
 import { MarketReport } from "@/components/market-report"
+import { WatchlistStrip } from "@/components/watchlist-strip"
 import { CompanyLogo } from "@/components/company-logo"
+import { COMPANIES } from "@/lib/companies"
+
+function fmtCap(b: number) {
+  return b >= 1000 ? "$" + (b / 1000).toFixed(2) + "T" : "$" + b + "B"
+}
 
 export const revalidate = 120
 
@@ -89,6 +95,8 @@ export default async function MarketPage({ searchParams }: Props) {
           <StockSearch />
         </div>
 
+        <WatchlistStrip />
+
         {/* Top industries */}
         <section className="mb-12">
           <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">Top industries</h2>
@@ -139,6 +147,32 @@ export default async function MarketPage({ searchParams }: Props) {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {world.map((s) => (
               <IndexCard key={s.symbol} s={s} />
+            ))}
+          </div>
+        </section>
+
+        {/* Largest companies by market cap */}
+        <section className="mt-12">
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight text-white">Largest companies by market cap</h2>
+              <p className="mt-1 text-sm text-muted-foreground">The biggest public companies in the world.</p>
+            </div>
+            <Link href="/companies" className="shrink-0 text-sm text-muted-foreground transition-colors hover:text-foreground">
+              View all →
+            </Link>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[...COMPANIES].sort((a, b) => b.cap - a.cap).slice(0, 8).map((c, i) => (
+              <Link key={c.symbol} href={`/stocks/${c.symbol}`} className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-zinc-700">
+                <span className="w-4 text-right font-mono text-xs text-muted-foreground">{i + 1}</span>
+                <CompanyLogo symbol={c.symbol} size={32} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-foreground">{c.symbol}</p>
+                  <p className="truncate text-xs text-muted-foreground">{c.name}</p>
+                </div>
+                <span className="text-sm font-semibold tabular-nums text-foreground">{fmtCap(c.cap)}</span>
+              </Link>
             ))}
           </div>
         </section>

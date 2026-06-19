@@ -1,0 +1,89 @@
+import type { Metadata } from "next"
+import Link from "next/link"
+import { COMPANIES } from "@/lib/companies"
+import { SiteNav } from "@/components/site-nav"
+import { CompanyLogo } from "@/components/company-logo"
+
+export const revalidate = 86400
+
+const URL = "https://stocksimulator.io/companies"
+
+export const metadata: Metadata = {
+  title: "Largest Companies by Market Cap (2026) — Invest",
+  description:
+    "The world's biggest public companies ranked by market capitalization. Browse the top companies by market cap, see each one's sector, and practice trading them risk-free.",
+  alternates: { canonical: URL },
+  openGraph: { title: "Top Companies by Market Cap — Invest", description: "The largest public companies in the world, ranked by market capitalization.", url: URL, type: "website" },
+}
+
+function fmtCap(b: number) {
+  return b >= 1000 ? "$" + (b / 1000).toFixed(2) + "T" : "$" + b + "B"
+}
+
+export default function CompaniesPage() {
+  const ranked = [...COMPANIES].sort((a, b) => b.cap - a.cap)
+  const total = ranked.reduce((s, c) => s + c.cap, 0)
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: "Largest companies by market capitalization",
+    itemListElement: ranked.slice(0, 100).map((c, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: c.name,
+      url: `https://stocksimulator.io/stocks/${c.symbol}`,
+    })),
+  }
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <SiteNav />
+      <main className="min-h-screen bg-background text-foreground antialiased">
+        <div className="mx-auto max-w-4xl px-6 pb-24 pt-12">
+          <header className="mb-8">
+            <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">The Market</p>
+            <h1 className="text-4xl font-semibold tracking-tight text-white">Largest companies by market cap</h1>
+            <p className="mt-3 max-w-2xl text-muted-foreground">
+              The world&apos;s biggest public companies, ranked by market capitalization. Tap any company to see its live
+              chart and practice trading it with €1,000,000 in virtual cash.
+            </p>
+          </header>
+
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            <div className="hidden grid-cols-[40px_1fr_120px_120px] gap-3 border-b border-border px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid">
+              <span>#</span>
+              <span>Company</span>
+              <span className="text-right">Market cap</span>
+              <span className="text-right">Sector</span>
+            </div>
+            {ranked.map((c, i) => (
+              <Link
+                key={c.symbol}
+                href={`/stocks/${c.symbol}`}
+                className={`grid grid-cols-[28px_1fr_auto] items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03] sm:grid-cols-[40px_1fr_120px_120px] ${i < ranked.length - 1 ? "border-b border-border" : ""}`}
+              >
+                <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
+                <div className="flex min-w-0 items-center gap-3">
+                  <CompanyLogo symbol={c.symbol} size={32} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">{c.name}</p>
+                    <p className="font-mono text-xs text-muted-foreground">{c.symbol}</p>
+                  </div>
+                </div>
+                <span className="text-right text-sm font-semibold tabular-nums text-foreground">{fmtCap(c.cap)}</span>
+                <span className="hidden text-right text-xs text-muted-foreground sm:block">{c.sector}</span>
+              </Link>
+            ))}
+          </div>
+
+          <p className="mt-4 text-center text-xs text-muted-foreground/60">
+            Combined value of the top {ranked.length}: ~{fmtCap(total)}. Market caps are approximate and updated
+            periodically; live prices are on each stock page.
+          </p>
+        </div>
+      </main>
+    </>
+  )
+}

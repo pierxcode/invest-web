@@ -1,0 +1,23 @@
+# Invest — Stock Market Simulator
+
+> Invest (stocksimulator.io) is a free stock market simulator. Every user starts with €1,000,000 in virtual cash and trades real stocks at live market prices — for learning and practice, with no real money and no risk.
+
+## What you can do
+- Trade thousands of real stocks at live prices with €1,000,000 in virtual cash
+- See live charts, revenue & EPS, an AI company timeline, news, and a Buy/Hold/Sell signal on every stock
+- Learn investing with 30 free lessons and quizzes
+- Compete on a global leaderboard or create a private league (great for classrooms)
+- Browse the market by industry, ETFs, world indices, and largest companies by market cap
+
+## Key pages
+- Markets: https://stocksimulator.io/market
+- Largest companies by market cap: https://stocksimulator.io/companies
+- Any stock: https://stocksimulator.io/stocks/{SYMBOL} (e.g. /stocks/AAPL, /stocks/NVDA, /stocks/TSLA)
+- Browse by industry: https://stocksimulator.io/market/sectors/{slug} (ai, healthcare, energy, financials, …)
+- Learn to invest: https://stocksimulator.io/learn
+- Leaderboard & private leagues: https://stocksimulator.io/leaderboard
+- Guide for universities & teachers: https://stocksimulator.io/stock-market-simulator-for-universities
+
+## Notes
+- Educational only — not financial advice. No real money is used or at risk.
+- Available on the web and as a free iOS app.

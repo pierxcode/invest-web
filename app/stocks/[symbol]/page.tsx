@@ -135,15 +135,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const symbol = raw.toUpperCase()
   const details = await getTickerDetails(symbol)
   if (!details) return { title: 'Stock Not Found' }
+  const canonical = `https://stocksimulator.io/stocks/${symbol}`
+  const title = `${details.name} (${symbol}) Stock — Price, Forecast & How to Trade | Invest`
+  const description = `Is ${symbol} a buy? See ${details.name}'s live price, chart, financials, and Invest's Buy/Hold/Sell signal — and practice trading ${symbol} risk-free with €1,000,000 in virtual cash.`
   return {
-    title: `${details.name} (${symbol}) Stock Price — Practice Trading | Invest`,
-    description: `Trade ${details.name} (${symbol}) risk-free with €1,000,000 virtual cash. Live price, chart, and stats. The best stock simulator on iOS.`,
-    openGraph: {
-      title: `${symbol} · ${details.name} | Invest Simulator`,
-      description: `Practice trading ${symbol} with €1M virtual money. Real prices, zero risk.`,
-      type: 'website',
-      url: `https://stocksimulator.io/stocks/${symbol}`,
-    },
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: { title: `${symbol} · ${details.name} | Invest`, description, type: 'website', url: canonical },
+    twitter: { card: 'summary_large_image', title, description },
   }
 }
 
@@ -195,6 +195,25 @@ export default async function StockPage({ params }: PageProps) {
 
   const rating = computeRating({ closes, financials, pe })
 
+  // SEO: freshness, historical performance, and an entity + verdict sentence.
+  const asOf = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+  const perf = (days: number) => {
+    if (closes.length <= days || price == null) return null
+    const past = closes[closes.length - 1 - days]
+    return past > 0 ? ((price - past) / past) * 100 : null
+  }
+  const ret1m = perf(21)
+  const ret6m = perf(126)
+  const ret1y = perf(252)
+  const ret5y = perf(1260)
+  const perfRows = [
+    { label: '1M', value: ret1m },
+    { label: '6M', value: ret6m },
+    { label: '1Y', value: ret1y },
+    { label: '5Y', value: ret5y },
+  ].filter((r) => r.value != null)
+  const seoIntro = `${details.name} (${symbol}) is a publicly traded company${details.primary_exchange ? ` listed on the ${details.primary_exchange}` : ''}. As of ${asOf}, Invest's signal rates ${symbol} a ${rating.verdict}${ret1y != null ? `, with the stock ${ret1y >= 0 ? 'up' : 'down'} ${Math.abs(ret1y).toFixed(0)}% over the past year` : ''}. You can practice trading ${symbol} risk-free with €1,000,000 in virtual cash.`
+
   const stats = [
     { label: 'Market Cap', value: fmtBig(details.market_cap) },
     { label: 'Volume', value: fmtVol(lastBar?.v) },
@@ -207,22 +226,25 @@ export default async function StockPage({ params }: PageProps) {
     ...(ttmEps != null ? [{ label: 'EPS (TTM)', value: '$' + ttmEps.toFixed(2) }] : []),
   ]
 
+  // Data-driven FAQs — unique per stock (real numbers vary the text across pages).
   const faqs = [
     {
-      q: `What is ${details.name} (${symbol}) stock?`,
-      a: `${details.name} (${symbol}) is a publicly traded company${details.primary_exchange ? ` listed on the ${details.primary_exchange}` : ''}. ${details.description ? details.description.slice(0, 300) + '...' : 'It is one of the most actively traded securities in the market.'}`,
+      q: `Is ${symbol} a good stock to buy right now?`,
+      a: `As of ${asOf}, Invest's signal rates ${symbol} a ${rating.verdict}, based on its price trend, valuation, and fundamentals${pe != null ? ` (P/E around ${pe.toFixed(1)})` : ''}${ret1y != null ? `, with the stock ${ret1y >= 0 ? 'up' : 'down'} ${Math.abs(ret1y).toFixed(0)}% over the past year` : ''}. This is an educational signal, not financial advice — the best way to test the thesis is to practice trading ${symbol} risk-free first.`,
     },
     {
-      q: `How can I practice trading ${symbol} without risk?`,
-      a: `Download Invest — a free iOS stock simulator. You get €1,000,000 in virtual cash to trade ${symbol} at real market prices with no financial risk whatsoever. It's the safest way to learn.`,
+      q: `What is ${details.name}'s (${symbol}) market cap?`,
+      a: details.market_cap
+        ? `${details.name} has a market capitalization of approximately ${fmtBig(details.market_cap)}${ttmRev != null ? `, on trailing-twelve-month revenue of about ${fmtBig(ttmRev)}` : ''}.`
+        : `${details.name} (${symbol}) is one of the most actively traded securities in the market.`,
     },
     {
-      q: `What is a stock market simulator?`,
-      a: `A stock simulator lets you buy and sell real stocks using virtual money. You experience real market dynamics, real prices, and real news — but without putting actual money at risk. It's ideal for beginners and experienced investors testing new strategies.`,
+      q: `How has ${symbol} stock performed?`,
+      a: `${symbol} is ${ret1y != null ? `${ret1y >= 0 ? 'up' : 'down'} ${Math.abs(ret1y).toFixed(0)}% over the past year` : 'actively traded'}${ret6m != null ? ` and ${ret6m >= 0 ? 'up' : 'down'} ${Math.abs(ret6m).toFixed(0)}% over six months` : ''}. Its 52-week range runs roughly from ${fmt(lo52)} to ${fmt(hi52)}. Past performance doesn't predict future results.`,
     },
     {
-      q: `Is ${symbol} a good stock for beginner investors to practice with?`,
-      a: `Yes — ${symbol} is one of the most popular stocks on Invest. It has high liquidity, strong analyst coverage, and extensive news coverage, making it a great learning tool for understanding how major stocks behave.`,
+      q: `How can I practice trading ${symbol} for free?`,
+      a: `On Invest you get €1,000,000 in virtual cash and can buy ${symbol} at real market prices right in your browser — no download and no real money at risk. Create a free account to save your portfolio and track its performance over time.`,
     },
   ]
 
@@ -248,9 +270,17 @@ export default async function StockPage({ params }: PageProps) {
         '@type': 'SoftwareApplication',
         name: 'Invest — Stock Market Simulator',
         applicationCategory: 'FinanceApplication',
-        operatingSystem: 'iOS',
+        operatingSystem: 'iOS, Web',
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         description: `Practice trading ${symbol} and thousands of other stocks with €1M virtual cash.`,
+      },
+      {
+        '@type': 'WebPage',
+        name: `${details.name} (${symbol}) Stock`,
+        url: `https://stocksimulator.io/stocks/${symbol}`,
+        description: seoIntro,
+        dateModified: new Date().toISOString(),
+        about: { '@type': 'Corporation', name: details.name, tickerSymbol: symbol },
       },
     ],
   }
@@ -351,7 +381,14 @@ export default async function StockPage({ params }: PageProps) {
           <div className="grid gap-10 lg:grid-cols-[1fr_360px]">
             {/* LEFT — the stock data */}
             <div className="min-w-0 space-y-4">
+              {/* SEO entity + verdict intro */}
+              <p className="text-[15px] leading-relaxed text-foreground/80">{seoIntro}</p>
+
               {/* Stats grid */}
+              <div className="mb-1 flex items-center justify-between">
+                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Key stats</p>
+                <p className="text-[11px] text-muted-foreground">As of {asOf}</p>
+              </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {stats.map((s) => (
                   <div key={s.label} className="rounded-xl border border-border bg-card px-4 py-3">
@@ -362,6 +399,26 @@ export default async function StockPage({ params }: PageProps) {
                   </div>
                 ))}
               </div>
+
+              {/* Historical performance */}
+              {perfRows.length > 0 && (
+                <div className="rounded-2xl border border-border bg-card p-5">
+                  <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">Performance</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {perfRows.map((r) => {
+                      const up = (r.value ?? 0) >= 0
+                      return (
+                        <div key={r.label} className="text-center">
+                          <p className="text-[10px] uppercase text-muted-foreground">{r.label}</p>
+                          <p className={`text-sm font-semibold tabular-nums ${up ? 'text-success' : 'text-danger'}`}>
+                            {up ? '+' : ''}{r.value!.toFixed(1)}%
+                          </p>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Invest Buy/Hold/Sell signal */}
               <RatingCard rating={rating} symbol={symbol} />
