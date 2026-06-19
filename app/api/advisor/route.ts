@@ -39,6 +39,16 @@ Guidelines:
 }
 
 export async function POST(req: Request) {
+  // Pro-gated: the advisor burns model tokens per message, so it's disabled for
+  // the public until payments are wired. Flip ADVISOR_PRO_ENABLED=true (and add
+  // a per-user Pro check) to enable. This short-circuits BEFORE any model call.
+  if (process.env.ADVISOR_PRO_ENABLED !== "true") {
+    return NextResponse.json(
+      { reply: "The AI advisor is a Pro feature. Upgrade to Pro to chat with an AI analyst about your portfolio.", pro: true },
+      { status: 200 }
+    )
+  }
+
   if (!CLAUDE_KEY) {
     return NextResponse.json(
       { reply: "The AI advisor isn't configured yet. Add a Claude API key to enable it." },

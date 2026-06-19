@@ -13,7 +13,6 @@ import { IndustryTiles } from "@/components/industry-tiles"
 import { PopularGrid } from "@/components/popular-grid"
 import { StockCard } from "@/components/stock-card"
 import { IndexCard } from "@/components/index-card"
-import { RecentlyViewed } from "@/components/recently-viewed"
 import { MarketReport } from "@/components/market-report"
 import { CompanyLogo } from "@/components/company-logo"
 
@@ -90,11 +89,6 @@ export default async function MarketPage({ searchParams }: Props) {
           <StockSearch />
         </div>
 
-        {/* AI market report — first section */}
-        <MarketReport region={region} />
-
-        <RecentlyViewed />
-
         {/* Top industries */}
         <section className="mb-12">
           <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">Top industries</h2>
@@ -112,6 +106,9 @@ export default async function MarketPage({ searchParams }: Props) {
           </p>
           <PopularGrid stocks={stocks} />
         </section>
+
+        {/* AI market report */}
+        <MarketReport region={region} />
 
         {/* Top ETFs */}
         <section className="mb-12">

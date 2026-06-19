@@ -447,11 +447,11 @@ export default async function StockPage({ params }: PageProps) {
                 </p>
                 <ol className="space-y-3">
                   {[
-                    { step: 'Download Invest', detail: 'Free on the App Store. No subscription, no credit card.' },
-                    { step: 'Create an account', detail: 'Takes under 60 seconds. Just an email.' },
-                    { step: 'Get €1M virtual cash', detail: 'Your starting balance, instantly. No deposit needed.' },
-                    { step: `Search for ${symbol}`, detail: 'Set a quantity and tap Buy at the real market price.' },
-                    { step: 'Track and compete', detail: 'Watch your portfolio grow and climb the global leaderboard.' },
+                    { step: `Use the ${symbol} buy panel above`, detail: 'Set a quantity and hit Buy at the real market price — right here, nothing to download.' },
+                    { step: 'Trade with €1,000,000 virtual cash', detail: 'You get a million in virtual money instantly to invest, risk-free.' },
+                    { step: 'Create a free account to save it', detail: 'Sign up in seconds to keep your portfolio and track its performance.' },
+                    { step: 'Track and compete', detail: 'Watch your portfolio grow and climb the global leaderboard — or start a private league.' },
+                    { step: 'Prefer mobile? Get the iOS app', detail: 'Invest is also free on the App Store, synced with your web account.' },
                   ].map((item, i) => (
                     <li key={i} className="flex items-start gap-3.5">
                       <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-bold text-muted-foreground">
@@ -472,7 +472,7 @@ export default async function StockPage({ params }: PageProps) {
                   <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
                     Top {symbol} traders on Invest
                   </p>
-                  <a href="/leaderboard/global" className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                  <a href="/leaderboard" className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground">
                     Full leaderboard <ChevronRight size={12} />
                   </a>
                 </div>

@@ -25,12 +25,15 @@ export async function GET(req: Request) {
 
   if (!CLAUDE_KEY) return NextResponse.json({ cards: FALLBACK })
 
-  const prompt = `You are writing "Today's Market Report" for a stock simulator. Based on today's movers, write 3-4 short report cards.
+  const prompt = `You are writing "Today's Market Report" for a stock simulator used by COMPLETE BEGINNERS. Based on today's movers, write 3-4 short report cards.
 
 Top gainers: ${gainers || "(unavailable)"}
 Top losers: ${losers || "(unavailable)"}
 
-Each card: title (<=7 words, punchy), body (1-2 plain-English sentences explaining the move or theme — don't invent specific figures beyond the % above), tone ("up" | "down" | "neutral"), and optionally ticker (a single symbol from the movers if the card is about one stock).
+CRITICAL — write for someone who has never invested before:
+- Plain, friendly English. NO financial jargon. Avoid words like "rotation", "macro", "basis points", "sentiment", "rally", "sell-off", "risk-on", "headwinds". If you must use a term, explain it in the same sentence.
+- Explain WHY something matters in simple terms a 15-year-old would understand.
+- Each card: title (<=7 words, clear), body (1-2 simple sentences — don't invent specific figures beyond the % above), tone ("up" | "down" | "neutral"), and optionally ticker (a single symbol from the movers if the card is about one stock).
 
 Return ONLY minified JSON: {"cards":[{"title":"","body":"","tone":"","ticker":""}]}`
 
