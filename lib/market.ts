@@ -75,13 +75,24 @@ export async function getPopular(): Promise<MarketStock[]> {
 
   return POPULAR.map((p, i) => {
     const s = snap[p.symbol]
-    const price = s?.lastTrade?.p ?? s?.day?.c ?? s?.prevDay?.c ?? null
-    return {
-      symbol: p.symbol,
-      name: p.name,
-      price,
-      changePercent: s?.todaysChangePerc ?? null,
-      spark: sparks[i] ?? [],
-    }
+    const spark = sparks[i] ?? []
+    const lastClose = spark.length ? spark[spark.length - 1].v : null
+    const prevClose = spark.length >= 2 ? spark[spark.length - 2].v : null
+
+    // Prefer the live snapshot; fall back to the latest daily close from the
+    // aggregates (the snapshot endpoint returns zeros when the market is closed
+    // or on limited plans — which is why every price was $0.00).
+    const snapPrice = [s?.lastTrade?.p, s?.day?.c, s?.prevDay?.c].find((v) => v != null && v > 0) ?? null
+    const price = snapPrice ?? lastClose
+
+    const snapChange = s?.todaysChangePerc
+    const changePercent =
+      snapChange != null && snapChange !== 0
+        ? snapChange
+        : price != null && prevClose && prevClose > 0
+          ? ((price - prevClose) / prevClose) * 100
+          : null
+
+    return { symbol: p.symbol, name: p.name, price, changePercent, spark }
   })
 }

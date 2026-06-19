@@ -23,8 +23,16 @@ import {
   AlertTitle,
   AlertDescription,
   Avatar,
+  Slider,
 } from "@/components/ui"
+import { Sparkline } from "@/components/chart/sparkline"
 import { InvestLogo } from "@/components/logo"
+
+// Deterministic sample series for the chart showcase (stable across renders).
+const SAMPLE_UP = [148, 150, 149, 153, 158, 156, 161, 165, 163, 168, 172, 170, 176].map((v, i) => ({ t: i, v }))
+const SAMPLE_DOWN = [180, 178, 181, 176, 172, 174, 169, 165, 167, 160, 158, 161, 154].map((v, i) => ({ t: i, v }))
+const SAMPLE_FLAT = [100, 103, 99, 101, 104, 100, 98, 102, 99, 101, 103, 100, 102].map((v, i) => ({ t: i, v }))
+const SAMPLE_BARS = [62, 48, 71, 80, 66, 92, 74, 100]
 
 function Section({ id, title, kicker, children }: { id: string; title: string; kicker: string; children: React.ReactNode }) {
   return (
@@ -51,6 +59,7 @@ function Swatch({ name, hex, className }: { name: string; hex: string; className
 export default function DesignSystemPage() {
   const [notify, setNotify] = React.useState(true)
   const [dense, setDense] = React.useState(false)
+  const [shares, setShares] = React.useState(25)
 
   return (
     <main className="min-h-screen bg-background text-foreground antialiased">
@@ -283,6 +292,77 @@ export default function DesignSystemPage() {
                 <AlertDescription>Insufficient virtual cash for this trade.</AlertDescription>
               </Alert>
             </div>
+          </div>
+        </Section>
+
+        {/* Data & charts */}
+        <Section id="charts" kicker="Components" title="Data &amp; charts">
+          <div className="grid gap-5 sm:grid-cols-3">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Sparkline · up</CardTitle>
+                <CardDescription>Directional green</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Sparkline points={SAMPLE_UP} up width={240} height={64} className="w-full" />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Sparkline · down</CardTitle>
+                <CardDescription>Directional red</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Sparkline points={SAMPLE_DOWN} up={false} width={240} height={64} className="w-full" />
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Sparkline · neutral</CardTitle>
+                <CardDescription>Portfolio white</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Sparkline points={SAMPLE_FLAT} width={240} height={64} className="w-full" />
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="mt-5 grid gap-5 sm:grid-cols-2">
+            {/* Mini bar chart */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Bar chart</CardTitle>
+                <CardDescription>Revenue by quarter (relative)</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex h-28 items-end gap-2">
+                  {SAMPLE_BARS.map((h, i) => (
+                    <div key={i} className="flex-1 rounded-t-sm bg-foreground/80" style={{ height: `${h}%` }} />
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Slider */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Slider</CardTitle>
+                <CardDescription>Position size · {shares} shares</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-2">
+                <Slider
+                  min={0}
+                  max={100}
+                  value={shares}
+                  onChange={(e) => setShares(Number(e.target.value))}
+                />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>0</span>
+                  <Badge variant="blue">{shares}%</Badge>
+                  <span>100</span>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         </Section>
 

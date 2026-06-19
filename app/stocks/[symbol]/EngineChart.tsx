@@ -5,51 +5,69 @@ import { selectFrame } from "@/lib/chart/engine"
 import type { ChartPoint, ChartFrame } from "@/lib/chart/engine"
 import { cn } from "@/lib/utils"
 
-const FRAMES: ChartFrame[] = ["1M", "6M", "1Y", "5Y", "MAX"]
+// Tab → engine frame. 1D/5D draw the intraday series; the rest draw the daily one.
+const TABS: { key: string; frame: ChartFrame; intraday?: boolean }[] = [
+  { key: "1D", frame: "1D", intraday: true },
+  { key: "5D", frame: "1W", intraday: true },
+  { key: "1M", frame: "1M" },
+  { key: "6M", frame: "6M" },
+  { key: "1Y", frame: "1Y" },
+  { key: "5Y", frame: "5Y" },
+  { key: "MAX", frame: "MAX" },
+]
 
 /**
- * Engine-backed interactive stock chart with timeframe tabs. A single daily
- * series is sliced per frame by the shared `selectFrame` (same windowing /
+ * Engine-backed interactive stock chart with timeframe tabs. Daily and intraday
+ * series are sliced per frame by the shared `selectFrame` (same windowing /
  * reference / extremes / direction-color semantics as the iOS app), with hover
- * scrub and the Vercel palette. Colors by performance over the selected window
- * (dotted baseline = window-start).
+ * scrub and the Vercel palette.
  */
 export default function EngineChart({
   points,
+  intraday = [],
   livePrice = null,
 }: {
   points: ChartPoint[]
+  intraday?: ChartPoint[]
   livePrice?: number | null
 }) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<number | null>(null)
-  const [frame, setFrame] = useState<ChartFrame>("1Y")
+  const hasIntraday = intraday.length >= 2
+  const [tabKey, setTabKey] = useState<string>(hasIntraday ? "1D" : "1M")
 
-  const W = 800
-  const H = 168
+  const W = 1000
+  const H = 300
 
-  // Extend the series to the live price "as of right now" so the line reaches
-  // the current quote, not just the last daily close.
-  const series = useMemo<ChartPoint[]>(() => {
-    if (livePrice == null || points.length === 0) return points
-    const last = points[points.length - 1]
-    if (livePrice === last.v) return points
-    return [...points, { t: Date.now(), v: livePrice }]
-  }, [points, livePrice])
+  const tab = TABS.find((t) => t.key === tabKey) ?? TABS[2]
+
+  // Extend each series to the live price "as of right now" so the line reaches
+  // the current quote, not just the last recorded point.
+  const withLive = (base: ChartPoint[]): ChartPoint[] => {
+    if (livePrice == null || base.length === 0) return base
+    const last = base[base.length - 1]
+    if (livePrice === last.v) return base
+    return [...base, { t: Date.now(), v: livePrice }]
+  }
+  const daily = useMemo(() => withLive(points), [points, livePrice])
+  const intra = useMemo(() => withLive(intraday), [intraday, livePrice])
+
+  const series = tab.intraday && hasIntraday ? intra : daily
 
   const sel = useMemo(
     () =>
       selectFrame({
         points: series,
-        frame,
+        frame: tab.frame,
         now: Date.now(),
         reference: null,
         inception: series.length ? series[0].t : null,
       }),
-    [series, frame]
+    [series, tab.frame, tab.intraday, hasIntraday]
   )
 
   const pts = sel.points
+  const intradayFrame = tab.intraday === true
 
   const geometry = useMemo(() => {
     if (pts.length < 2) return null
@@ -92,38 +110,51 @@ export default function EngineChart({
   }
 
   const hv = hover != null && hover < pts.length ? pts[hover] : null
-  const fmtDate = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+  const fmtDate = (t: number) =>
+    new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+  const fmtTime = (t: number) =>
+    new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
 
   return (
-    <div>
+    <div className="w-full">
       {/* Timeframe tabs */}
       <div className="mb-3 inline-flex items-center gap-1 rounded-lg border border-border bg-card p-1">
-        {FRAMES.map((f) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => {
-              setFrame(f)
-              setHover(null)
-            }}
-            className={cn(
-              "rounded-md px-3 py-1 text-xs font-medium transition-colors",
-              f === frame ? "bg-white text-black" : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {f}
-          </button>
-        ))}
+        {TABS.map((t) => {
+          const disabled = t.intraday && !hasIntraday
+          return (
+            <button
+              key={t.key}
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setTabKey(t.key)
+                setHover(null)
+              }}
+              className={cn(
+                "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                t.key === tabKey
+                  ? "bg-white text-black"
+                  : disabled
+                    ? "cursor-not-allowed text-muted-foreground/30"
+                    : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {t.key}
+            </button>
+          )
+        })}
       </div>
 
       <div className="relative w-full">
         {hv && geometry && (
           <div
             className="pointer-events-none absolute top-0 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-card px-2 py-1 text-xs"
-            style={{ left: `${(geometry.x(hv.t) / W) * 100}%` }}
+            style={{ left: `${Math.min(Math.max((geometry.x(hv.t) / W) * 100, 6), 94)}%` }}
           >
             <span className="font-mono text-foreground">${hv.v.toFixed(2)}</span>
-            <span className="ml-2 text-muted-foreground">{fmtDate(hv.t)}</span>
+            <span className="ml-2 text-muted-foreground">
+              {intradayFrame ? fmtTime(hv.t) : fmtDate(hv.t)}
+            </span>
           </div>
         )}
 
@@ -136,7 +167,7 @@ export default function EngineChart({
             preserveAspectRatio="none"
             onMouseMove={onMove}
             onMouseLeave={() => setHover(null)}
-            className="mt-7 touch-none"
+            className="mt-7 w-full touch-none"
             role="img"
             aria-label="Price chart"
           >
@@ -189,7 +220,7 @@ export default function EngineChart({
             )}
           </svg>
         ) : (
-          <div className="mt-7 flex h-[168px] items-center justify-center text-sm text-muted-foreground">
+          <div className="mt-7 flex h-[300px] items-center justify-center text-sm text-muted-foreground">
             No data for this range
           </div>
         )}

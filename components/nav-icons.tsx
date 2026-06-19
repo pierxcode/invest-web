@@ -1,0 +1,62 @@
+/** Tabler outline icons used in the primary nav. Inherit color via currentColor. */
+
+interface IconProps {
+  size?: number
+  className?: string
+}
+
+function base(size: number, className?: string) {
+  return {
+    xmlns: "http://www.w3.org/2000/svg",
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 2,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    className,
+    "aria-hidden": true,
+  }
+}
+
+export function IconHome({ size = 18, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M5 12l-2 0l9 -9l9 9l-2 0" />
+      <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-7" />
+      <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6" />
+    </svg>
+  )
+}
+
+export function IconMarkets({ size = 18, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M4 19l4 -6l4 2l4 -5l4 4l0 5l-16 0" />
+      <path d="M4 12l3 -4l4 2l5 -6l4 4" />
+    </svg>
+  )
+}
+
+export function IconLeaderboard({ size = 18, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M8 21l8 0" />
+      <path d="M12 17l0 4" />
+      <path d="M7 4l10 0" />
+      <path d="M17 4v8a5 5 0 0 1 -10 0v-8" />
+      <path d="M3 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+      <path d="M17 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0" />
+    </svg>
+  )
+}
+
+export function IconLearn({ size = 18, className }: IconProps) {
+  return (
+    <svg {...base(size, className)}>
+      <path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11" />
+    </svg>
+  )
+}

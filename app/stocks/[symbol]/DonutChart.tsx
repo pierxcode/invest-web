@@ -41,10 +41,10 @@ export default function DonutChart({ candles, symbol }: { candles: Candle[]; sym
         <svg width={140} height={140} viewBox="0 0 140 140" style={{ flexShrink: 0 }}>
           {/* Track */}
           <circle cx={70} cy={70} r={52} fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth={18} />
-          {/* Green (up days) */}
-          <path d={arc(70, 70, 61, 43, gap / 2, upEnd)} fill="#34d399" />
-          {/* Red (down days) */}
-          <path d={arc(70, 70, 61, 43, downStart, 360 - gap / 2)} fill="#f87171" />
+          {/* White (up days) — kept black & white per design */}
+          <path d={arc(70, 70, 61, 43, gap / 2, upEnd)} fill="#ededed" />
+          {/* Zinc (down days) */}
+          <path d={arc(70, 70, 61, 43, downStart, 360 - gap / 2)} fill="#3f3f46" />
           {/* Center */}
           <text x={70} y={64} textAnchor="middle" fill="#fff" fontSize="24" fontWeight="700" fontFamily="system-ui, -apple-system">
             {upPct}%
@@ -56,8 +56,8 @@ export default function DonutChart({ candles, symbol }: { candles: Candle[]; sym
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {[
-            { label: 'Up days', value: upDays, color: '#34d399' },
-            { label: 'Down days', value: downDays, color: '#f87171' },
+            { label: 'Up days', value: upDays, color: '#ededed' },
+            { label: 'Down days', value: downDays, color: '#71717a' },
           ].map(({ label, value, color }) => (
             <div key={label}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginBottom: 2 }}>
