@@ -330,7 +330,7 @@ export default async function StockPage({ params }: PageProps) {
           {/* Mobile buy panel sits up top, like Airbnb's mobile bar */}
           {price != null && (
             <div className="mb-6 lg:hidden">
-              <BuyPanel symbol={symbol} price={price} isUp={isUp} dayChangePct={dayChangePct} />
+              <BuyPanel symbol={symbol} name={details.name} exchange={details.primary_exchange} price={price} isUp={isUp} dayChangePct={dayChangePct} />
             </div>
           )}
 
@@ -490,7 +490,7 @@ export default async function StockPage({ params }: PageProps) {
             {price != null && (
               <aside className="hidden lg:block">
                 <div className="sticky top-20">
-                  <BuyPanel symbol={symbol} price={price} isUp={isUp} dayChangePct={dayChangePct} />
+                  <BuyPanel symbol={symbol} name={details.name} exchange={details.primary_exchange} price={price} isUp={isUp} dayChangePct={dayChangePct} />
                   <p className="mt-3 px-1 text-center text-[11px] text-muted-foreground/60">
                     Prices via Polygon · {hasLive ? 'live quote' : 'last close'}
                   </p>

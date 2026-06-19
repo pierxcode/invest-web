@@ -56,9 +56,9 @@ export default async function Home() {
             real-time stock market. No risk. No real money. Just the real market.
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <a href={APP_STORE} target="_blank" rel="noreferrer">
-              <Button size="lg">Download on the App Store</Button>
-            </a>
+            <Link href="/onboarding">
+              <Button size="lg">Start with €1M free</Button>
+            </Link>
             <a href="#market">
               <Button variant="outline" size="lg">Explore the market</Button>
             </a>

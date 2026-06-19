@@ -1,56 +1,61 @@
 import type { Metadata } from "next"
 import Link from "next/link"
+import { ArrowRight, Clock } from "lucide-react"
 import { SiteNav } from "@/components/site-nav"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { IconLearn } from "@/components/nav-icons"
+import { LESSONS } from "@/lib/lessons"
 
 export const metadata: Metadata = {
   title: "Learn — Invest",
-  description: "Learn to invest with plain-English lessons, an AI advisor, and zero risk.",
+  description: "Learn to invest with plain-English lessons and zero risk.",
 }
-
-const APP_STORE = "https://apps.apple.com/us/app/invest-stock-simulator/id6761500263"
-
-const LESSONS = [
-  { title: "What is a stock?", desc: "Ownership, shares, and why prices move — in plain English." },
-  { title: "Reading a chart", desc: "Candles, trends, and timeframes without the jargon." },
-  { title: "Building a portfolio", desc: "Diversification, position sizing, and managing risk." },
-  { title: "Earnings & financials", desc: "Revenue, EPS, and what the numbers actually mean." },
-]
 
 export default function LearnPage() {
   return (
     <main className="min-h-screen bg-background text-foreground antialiased">
       <SiteNav />
-      <div className="mx-auto max-w-3xl px-6 py-20">
-        <div className="text-center">
-          <span className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl border border-border bg-card text-foreground">
-            <IconLearn size={26} />
+      <div className="mx-auto max-w-4xl px-6 pb-24 pt-12">
+        <div className="mb-10 flex items-center gap-3">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground">
+            <IconLearn size={22} />
           </span>
-          <Badge variant="outline" className="mb-5">Education hub</Badge>
-          <h1 className="text-4xl font-semibold tracking-tight text-white">Learn to invest</h1>
-          <p className="mx-auto mt-4 max-w-md text-muted-foreground">
-            Bite-sized lessons and an AI advisor that explains the market in plain language — practice everything
-            risk-free with €1,000,000 in virtual cash. The full hub lives in the iOS app.
-          </p>
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight text-white">Learn to invest</h1>
+            <p className="text-sm text-muted-foreground">Short, plain-English lessons. Practise everything risk-free.</p>
+          </div>
         </div>
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           {LESSONS.map((l) => (
-            <div key={l.title} className="rounded-2xl border border-border bg-card p-6">
-              <h3 className="mb-2 text-base font-semibold text-white">{l.title}</h3>
-              <p className="text-sm leading-relaxed text-muted-foreground">{l.desc}</p>
-            </div>
+            <Link
+              key={l.slug}
+              href={`/learn/${l.slug}`}
+              className="group flex flex-col rounded-2xl border border-border bg-card p-6 transition-colors hover:border-zinc-700"
+            >
+              <div className="mb-3 flex items-center gap-2">
+                <Badge variant={l.level === "Beginner" ? "success" : "blue"}>{l.level}</Badge>
+                <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <Clock size={11} /> {l.minutes} min
+                </span>
+              </div>
+              <h2 className="text-lg font-semibold text-white">{l.title}</h2>
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">{l.summary}</p>
+              <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-foreground">
+                Read lesson <ArrowRight size={14} className="transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </Link>
           ))}
         </div>
 
-        <div className="mt-10 flex flex-wrap justify-center gap-3">
-          <a href={APP_STORE} target="_blank" rel="noreferrer">
-            <Button size="lg">Start learning on the app</Button>
-          </a>
-          <Link href="/market">
-            <Button variant="outline" size="lg">Browse the market</Button>
+        <div className="mt-10 flex flex-col items-center justify-between gap-4 rounded-2xl border border-border bg-card p-7 text-center sm:flex-row sm:text-left">
+          <div>
+            <h3 className="text-lg font-semibold text-white">Ready to practise?</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Put these lessons to work with €1,000,000 in virtual cash.</p>
+          </div>
+          <Link href="/onboarding" className="shrink-0">
+            <Button size="lg">Start investing</Button>
           </Link>
         </div>
       </div>

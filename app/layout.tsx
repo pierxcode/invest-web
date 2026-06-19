@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { PortfolioProvider } from "@/lib/store/portfolio";
 
 export const metadata: Metadata = {
   title: "Invest — Stock Market Simulator",
@@ -14,7 +15,9 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className="h-full">
-      <body className="min-h-full flex flex-col bg-black text-white">{children}</body>
+      <body className="min-h-full flex flex-col bg-black text-white">
+        <PortfolioProvider>{children}</PortfolioProvider>
+      </body>
     </html>
   );
 }

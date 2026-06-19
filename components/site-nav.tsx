@@ -6,13 +6,14 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { InvestLogo } from "@/components/logo"
 import { LivePresence } from "@/components/live-presence"
-import { IconHome, IconMarkets, IconLeaderboard, IconLearn } from "@/components/nav-icons"
+import { IconHome, IconMarkets, IconLeaderboard, IconLearn, IconPortfolio } from "@/components/nav-icons"
 
 const APP_STORE = "https://apps.apple.com/us/app/invest-stock-simulator/id6761500263"
 
 const NAV = [
   { href: "/", label: "Home", Icon: IconHome, exact: true },
   { href: "/market", label: "Markets", Icon: IconMarkets },
+  { href: "/portfolio", label: "Portfolio", Icon: IconPortfolio },
   { href: "/leaderboard", label: "Leaderboard", Icon: IconLeaderboard },
   { href: "/learn", label: "Learn", Icon: IconLearn },
 ]
@@ -41,11 +42,11 @@ export function SiteNav() {
                 )}
               >
                 <Icon size={17} />
-                <span className="hidden md:inline">{label}</span>
+                <span className="hidden lg:inline">{label}</span>
               </Link>
             )
           })}
-          <LivePresence className="ml-2 hidden lg:flex" />
+          <LivePresence className="ml-2 hidden xl:flex" />
           <a href={APP_STORE} className="ml-1 sm:ml-2" target="_blank" rel="noreferrer">
             <Button size="sm">Get the app</Button>
           </a>
