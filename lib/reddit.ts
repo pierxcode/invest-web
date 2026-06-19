@@ -32,8 +32,12 @@ interface RawChild {
 async function fetchSub(sub: string): Promise<RedditPost[]> {
   try {
     const r = await fetch(`https://www.reddit.com/r/${sub}/hot.json?limit=12&raw_json=1`, {
-      headers: { "User-Agent": "web:stocksimulator.io:1.0 (by /u/invest-app)" },
-      next: { revalidate: 300 },
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+        Accept: "application/json",
+      },
+      next: { revalidate: 600 },
     })
     if (!r.ok) return []
     const j = (await r.json()) as { data?: { children?: RawChild[] } }

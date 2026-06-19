@@ -3,6 +3,7 @@ import { Check } from "lucide-react"
 import { getPopular } from "@/lib/market"
 import { SiteNav } from "@/components/site-nav"
 import { FeatureBento } from "@/components/feature-bento"
+import { HeroNetwork } from "@/components/hero-network"
 import { InvestLogo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -37,6 +38,12 @@ export default async function Home() {
           className="pointer-events-none absolute left-1/2 top-[-20%] h-[520px] w-[820px] -translate-x-1/2 rounded-full opacity-25"
           style={{ background: "radial-gradient(circle, rgba(0,112,243,0.5) 0%, transparent 70%)", filter: "blur(90px)" }}
         />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ maskImage: "radial-gradient(ellipse at center, transparent 22%, black 72%)", WebkitMaskImage: "radial-gradient(ellipse at center, transparent 22%, black 72%)" }}
+        >
+          <HeroNetwork />
+        </div>
         <div className="relative mx-auto max-w-3xl px-6 pb-20 pt-24 text-center">
           <Badge variant="success" className="mb-6">● Real-time market data</Badge>
           <h1 className="text-5xl font-semibold leading-[1.04] tracking-tight text-white sm:text-6xl">

@@ -8,6 +8,8 @@ import { RecentlyViewedRecorder } from '@/components/recently-viewed'
 import { getFinancials } from '@/lib/financials'
 import { getPopular } from '@/lib/market'
 import { getTickerNews, timeAgo } from '@/lib/news'
+import { computeRating } from '@/lib/rating'
+import { RatingCard } from './RatingCard'
 import StockChart from './StockChart'
 import BuyPanel from './BuyPanel'
 import WatchButton from './WatchButton'
@@ -191,6 +193,8 @@ export default async function StockPage({ params }: PageProps) {
   const ttmRev = revSeq.length >= 4 ? revSeq.slice(-4).reduce((a, b) => a + b, 0) : null
   const pe = ttmEps && ttmEps > 0 && price ? price / ttmEps : null
 
+  const rating = computeRating({ closes, financials, pe })
+
   const stats = [
     { label: 'Market Cap', value: fmtBig(details.market_cap) },
     { label: 'Volume', value: fmtVol(lastBar?.v) },
@@ -358,6 +362,9 @@ export default async function StockPage({ params }: PageProps) {
                   </div>
                 ))}
               </div>
+
+              {/* Invest Buy/Hold/Sell signal */}
+              <RatingCard rating={rating} symbol={symbol} />
 
               {/* AI overview + sentiment, upcoming events, timeline */}
               <StockInsight symbol={symbol} />

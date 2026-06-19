@@ -62,7 +62,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ symbol:
     })
   }
 
-  const prompt = `You are writing a concise, factual overview for the ${symbol} stock page of "Invest", a stock simulator.
+  const today = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" })
+  const prompt = `Today is ${today}. You are writing a concise, factual overview for the ${symbol} stock page of "Invest", a stock simulator.
 
 Use ONLY widely-reported, well-established facts about the company behind ticker ${symbol}. Do not invent specific numbers, prices, or exact dates you are unsure about — if unsure of a month, use a quarter or year. Neutral and educational; not financial advice.
 
@@ -74,7 +75,7 @@ Produce four things:
 
 3) "upcoming": 2-3 upcoming catalysts to watch (e.g. next earnings window, product cadence, sector events). Each: when (e.g. "Late Jul 2026" or "Next quarter"), title (<=6 words), detail (one sentence). Approximate windows only — do not fabricate exact dates.
 
-4) "timeline": 5-6 genuinely significant events in the company's recent history (~last 3 years). Each: date (e.g. "Q2 2024" or "Mar 2024"), title (<=6 words), detail (one sentence), kind (one of: milestone, product, earnings, market).
+4) "timeline": 5-6 genuinely significant events, weighted toward the MOST RECENT 12-18 months and ordered oldest-to-newest, ending as close to ${today} as your knowledge allows. Prefer 2025–${today} events; avoid anything older than ~2 years unless truly pivotal. Each: date (e.g. "Q3 2025" or "Jan 2026"), title (<=6 words), detail (one sentence), kind (one of: milestone, product, earnings, market).
 
 Return ONLY valid minified JSON, no markdown:
 {"summary":"","highlights":[""],"upcoming":[{"when":"","title":"","detail":""}],"timeline":[{"date":"","title":"","detail":"","kind":""}]}`

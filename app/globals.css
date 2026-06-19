@@ -29,7 +29,7 @@ body {
 
 .float { animation: float 5s ease-in-out infinite; }
 
-.ticker-track { animation: ticker 35s linear infinite; }
+.ticker-track { animation: ticker 80s linear infinite; }
 .ticker-track:hover { animation-play-state: paused; }
 
 .fade-up          { animation: fadeUp 0.7s ease both; }

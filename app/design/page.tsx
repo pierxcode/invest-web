@@ -68,8 +68,10 @@ export default function DesignSystemPage() {
       <header className="sticky top-0 z-20 border-b border-border bg-black/70 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
           <div className="flex items-center gap-2">
-            <InvestLogo size={20} className="text-white" />
-            <span className="text-sm font-semibold">Invest</span>
+            <a href="/" className="flex items-center gap-2">
+              <InvestLogo size={20} className="text-white" />
+              <span className="text-sm font-semibold">Invest</span>
+            </a>
             <Badge variant="secondary" className="ml-1">Design</Badge>
           </div>
           <div className="flex items-center gap-2">

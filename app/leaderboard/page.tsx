@@ -5,6 +5,7 @@ import Link from "next/link"
 import { usePortfolio, STARTING_BALANCE } from "@/lib/store/portfolio"
 import { usePortfolioValue } from "@/lib/store/use-portfolio-value"
 import { SiteNav } from "@/components/site-nav"
+import { LeaguesPanel } from "@/components/leagues-panel"
 import { Button } from "@/components/ui/button"
 import { IconLeaderboard } from "@/components/nav-icons"
 
@@ -55,6 +56,10 @@ export default function LeaderboardPage() {
             <p className="text-sm text-muted-foreground">Real traders, ranked by total portfolio value · €1M start</p>
           </div>
         </div>
+
+        <LeaguesPanel />
+
+        <h2 className="mb-4 text-xl font-semibold tracking-tight text-white">Global leaderboard</h2>
 
         {hydrated && !isOnboarded && (
           <div className="mb-6 flex flex-col items-center justify-between gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row">
