@@ -3,7 +3,6 @@ import { ArrowUpRight, Check } from "lucide-react"
 import { getPopular } from "@/lib/market"
 import { SiteNav } from "@/components/site-nav"
 import { PopularStocks } from "@/components/popular-stocks"
-import { WinRateCard } from "@/components/win-rate-card"
 import { InvestLogo } from "@/components/logo"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -36,7 +35,6 @@ const STATS = [
 
 export default async function Home() {
   const stocks = await getPopular()
-  const lead = stocks.find((s) => s.symbol === "AAPL") ?? stocks[0]
 
   return (
     <main className="min-h-screen bg-background text-foreground antialiased">
@@ -112,33 +110,6 @@ export default async function Home() {
           </Link>
         </div>
         <PopularStocks stocks={stocks} />
-      </section>
-
-      {/* ── Free simulator + Win rate (full width, stacked) ──────────── */}
-      <section className="mx-auto max-w-5xl space-y-5 px-6 pb-20">
-        {/* Free simulator — full width */}
-        <div className="overflow-hidden rounded-2xl border border-success/20 bg-success/[0.03] p-8 sm:p-10">
-          <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
-            <div>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-success" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.1em] text-success">Free Simulator</span>
-              </div>
-              <p className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-                Trade {lead?.symbol ?? "any stock"} with €1M virtual cash
-              </p>
-              <p className="mt-2 text-muted-foreground">Real prices · Zero risk · Compete globally</p>
-            </div>
-            <a href={APP_STORE} target="_blank" rel="noreferrer" className="shrink-0">
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-white px-6 py-3.5 text-sm font-extrabold text-black transition-opacity hover:opacity-90">
-                Try Free <ArrowUpRight size={15} strokeWidth={2.5} />
-              </span>
-            </a>
-          </div>
-        </div>
-
-        {/* 30-day win rate — full width, black & white */}
-        {lead && <WinRateCard symbol={lead.symbol} spark={lead.spark} />}
       </section>
 
       {/* ── Features ─────────────────────────────────────────────────── */}

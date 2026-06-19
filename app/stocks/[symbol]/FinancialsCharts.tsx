@@ -1,50 +1,60 @@
 import type { FinancialPeriod } from "@/lib/financials"
 
 function fmtRevenue(n: number): string {
-  if (n >= 1e12) return "$" + (n / 1e12).toFixed(2) + "T"
-  if (n >= 1e9) return "$" + (n / 1e9).toFixed(1) + "B"
-  if (n >= 1e6) return "$" + (n / 1e6).toFixed(0) + "M"
+  if (Math.abs(n) >= 1e12) return "$" + (n / 1e12).toFixed(2) + "T"
+  if (Math.abs(n) >= 1e9) return "$" + (n / 1e9).toFixed(0) + "B"
+  if (Math.abs(n) >= 1e6) return "$" + (n / 1e6).toFixed(0) + "M"
   return "$" + n.toLocaleString()
 }
 
-function BarRow({
-  label,
-  value,
-  display,
-  ratio,
-  negative,
+function ColumnChart({
+  title,
+  items,
+  format,
 }: {
-  label: string
-  value: number | null
-  display: string
-  ratio: number
-  negative?: boolean
+  title: string
+  items: { label: string; value: number | null; display: string }[]
+  format: string
 }) {
+  const vals = items.map((i) => i.value).filter((v): v is number => v != null)
+  const maxAbs = vals.length ? Math.max(...vals.map(Math.abs)) : 1
+  const latest = items[items.length - 1]
+
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-12 shrink-0 font-mono text-[11px] text-muted-foreground">{label}</span>
-      <div className="relative h-6 flex-1 overflow-hidden rounded-md bg-white/[0.03]">
-        {value != null && (
-          <div
-            className={`absolute inset-y-0 left-0 rounded-md ${negative ? "bg-danger/70" : "bg-foreground/80"}`}
-            style={{ width: `${Math.max(ratio * 100, 2)}%` }}
-          />
-        )}
+    <div>
+      <div className="mb-4 flex items-baseline justify-between">
+        <p className="text-xs font-medium text-foreground">{title}</p>
+        <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
+          {latest?.display ?? "—"} <span className="text-muted-foreground/50">{format}</span>
+        </span>
       </div>
-      <span className="w-16 shrink-0 text-right font-mono text-[11px] tabular-nums text-foreground">
-        {display}
-      </span>
+      <div className="flex h-32 items-end gap-1.5 sm:gap-2">
+        {items.map((it, i) => {
+          const h = it.value != null ? Math.max((Math.abs(it.value) / maxAbs) * 100, 3) : 0
+          const neg = it.value != null && it.value < 0
+          const isLast = i === items.length - 1
+          return (
+            <div key={it.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${it.label}: ${it.display}`}>
+              <span className="hidden font-mono text-[9px] tabular-nums text-muted-foreground sm:block">
+                {it.display}
+              </span>
+              <div
+                className={`w-full rounded-t-[3px] transition-colors ${
+                  neg ? "bg-danger/70" : isLast ? "bg-foreground" : "bg-foreground/55"
+                }`}
+                style={{ height: `${h}%` }}
+              />
+              <span className="font-mono text-[9px] text-muted-foreground/70">{it.label}</span>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
 
 export default function FinancialsCharts({ periods }: { periods: FinancialPeriod[] }) {
   if (periods.length < 2) return null
-
-  const revs = periods.map((p) => p.revenue).filter((v): v is number => v != null)
-  const maxRev = revs.length ? Math.max(...revs) : 0
-  const epsVals = periods.map((p) => p.eps).filter((v): v is number => v != null)
-  const maxEpsAbs = epsVals.length ? Math.max(...epsVals.map(Math.abs)) : 0
 
   const latest = periods[periods.length - 1]
   const prior = periods[periods.length - 2]
@@ -53,9 +63,20 @@ export default function FinancialsCharts({ periods }: { periods: FinancialPeriod
       ? ((latest.revenue - prior.revenue) / prior.revenue) * 100
       : null
 
+  const revItems = periods.map((p) => ({
+    label: p.label,
+    value: p.revenue,
+    display: p.revenue != null ? fmtRevenue(p.revenue) : "—",
+  }))
+  const epsItems = periods.map((p) => ({
+    label: p.label,
+    value: p.eps,
+    display: p.eps != null ? `$${p.eps.toFixed(2)}` : "—",
+  }))
+
   return (
     <div className="rounded-2xl border border-border bg-card p-6">
-      <div className="mb-5 flex items-center justify-between">
+      <div className="mb-6 flex items-center justify-between">
         <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
           Revenue &amp; EPS — last {periods.length} quarters
         </p>
@@ -67,37 +88,9 @@ export default function FinancialsCharts({ periods }: { periods: FinancialPeriod
         )}
       </div>
 
-      <div className="grid gap-8 sm:grid-cols-2">
-        <div>
-          <p className="mb-3 text-xs font-medium text-foreground">Revenue</p>
-          <div className="space-y-2">
-            {periods.map((p) => (
-              <BarRow
-                key={`rev-${p.label}`}
-                label={p.label}
-                value={p.revenue}
-                display={p.revenue != null ? fmtRevenue(p.revenue) : "—"}
-                ratio={p.revenue != null && maxRev > 0 ? p.revenue / maxRev : 0}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <p className="mb-3 text-xs font-medium text-foreground">EPS (diluted)</p>
-          <div className="space-y-2">
-            {periods.map((p) => (
-              <BarRow
-                key={`eps-${p.label}`}
-                label={p.label}
-                value={p.eps}
-                display={p.eps != null ? `$${p.eps.toFixed(2)}` : "—"}
-                ratio={p.eps != null && maxEpsAbs > 0 ? Math.abs(p.eps) / maxEpsAbs : 0}
-                negative={p.eps != null && p.eps < 0}
-              />
-            ))}
-          </div>
-        </div>
+      <div className="grid gap-10 sm:grid-cols-2">
+        <ColumnChart title="Revenue" items={revItems} format="" />
+        <ColumnChart title="EPS (diluted)" items={epsItems} format="per share" />
       </div>
     </div>
   )

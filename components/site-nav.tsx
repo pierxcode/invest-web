@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { InvestLogo } from "@/components/logo"
+import { LivePresence } from "@/components/live-presence"
 import { IconHome, IconMarkets, IconLeaderboard, IconLearn } from "@/components/nav-icons"
 
 const APP_STORE = "https://apps.apple.com/us/app/invest-stock-simulator/id6761500263"
@@ -44,6 +45,7 @@ export function SiteNav() {
               </Link>
             )
           })}
+          <LivePresence className="ml-2 hidden lg:flex" />
           <a href={APP_STORE} className="ml-1 sm:ml-2" target="_blank" rel="noreferrer">
             <Button size="sm">Get the app</Button>
           </a>

@@ -24,6 +24,7 @@ import {
   AlertDescription,
   Avatar,
   Slider,
+  Progress,
 } from "@/components/ui"
 import { Sparkline } from "@/components/chart/sparkline"
 import { InvestLogo } from "@/components/logo"
@@ -360,6 +361,30 @@ export default function DesignSystemPage() {
                   <span>0</span>
                   <Badge variant="blue">{shares}%</Badge>
                   <span>100</span>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Progress bars */}
+          <div className="mt-5">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Progress</CardTitle>
+                <CardDescription>Determinate bars — neutral, accent, success</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs text-muted-foreground"><span>Portfolio used</span><span>72%</span></div>
+                  <Progress value={72} />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs text-muted-foreground"><span>52-week range</span><span>61%</span></div>
+                  <Progress value={61} indicatorClassName="bg-vercel-blue" />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs text-muted-foreground"><span>Win rate</span><span>59%</span></div>
+                  <Progress value={59} indicatorClassName="bg-success" />
                 </div>
               </CardContent>
             </Card>

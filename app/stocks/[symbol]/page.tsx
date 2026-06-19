@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation'
 import type { Metadata } from 'next'
-import {
-  ExternalLink, Users, BarChart3, ArrowUpRight, ArrowDownRight, ChevronRight,
-} from 'lucide-react'
+import { ExternalLink, Users, BarChart3, ChevronRight } from 'lucide-react'
 import { SiteNav } from '@/components/site-nav'
+import { PopularStocks } from '@/components/popular-stocks'
 import { getFinancials } from '@/lib/financials'
-import EngineChart from './EngineChart'
+import { getPopular } from '@/lib/market'
+import StockChart from './StockChart'
 import BuyPanel from './BuyPanel'
 import DonutChart from './DonutChart'
 import FinancialsCharts from './FinancialsCharts'
@@ -84,20 +84,6 @@ async function getHistory(symbol: string): Promise<DayAgg[]> {
   } catch { return [] }
 }
 
-// Intraday 30-minute bars over the last ~8 days, powering the 1D / 5D views.
-async function getIntraday(symbol: string): Promise<{ t: number; v: number }[]> {
-  try {
-    const to = new Date().toISOString().slice(0, 10)
-    const from = new Date(Date.now() - 8 * 86400000).toISOString().slice(0, 10)
-    const r = await fetch(
-      `https://api.polygon.io/v2/aggs/ticker/${symbol}/range/30/minute/${from}/${to}?adjusted=true&sort=asc&limit=500&apiKey=${API}`,
-      { next: { revalidate: 300 } }
-    )
-    const json = await r.json()
-    return (json.results ?? []).map((b: DayAgg) => ({ t: b.t, v: b.c }))
-  } catch { return [] }
-}
-
 // Live price snapshot (as of right now) to extend the chart line to the current quote.
 async function getSnapshot(symbol: string): Promise<number | null> {
   try {
@@ -161,14 +147,14 @@ export default async function StockPage({ params }: PageProps) {
   const { symbol: raw } = await params
   const symbol = raw.toUpperCase()
 
-  const [details, prevClose, candles, history, intraday, livePrice, financials] = await Promise.all([
+  const [details, prevClose, candles, history, livePrice, financials, popular] = await Promise.all([
     getTickerDetails(symbol),
     getPrevClose(symbol),
     getCandles(symbol),
     getHistory(symbol),
-    getIntraday(symbol),
     getSnapshot(symbol),
     getFinancials(symbol),
+    getPopular(),
   ])
 
   if (!details) notFound()
@@ -187,13 +173,29 @@ export default async function StockPage({ params }: PageProps) {
   const lastBar = history.length ? history[history.length - 1] : prevClose
   const slimCandles = candles.map((c) => ({ c: c.c, t: c.t }))
 
+  // 52-week range (from daily history — always available).
+  const yearAgo = Date.now() - 365 * 86400000
+  const yrBars = history.filter((c) => c.t >= yearAgo)
+  const hi52 = yrBars.length ? Math.max(...yrBars.map((c) => c.h ?? c.c)) : undefined
+  const lo52 = yrBars.length ? Math.min(...yrBars.map((c) => c.l ?? c.c)) : undefined
+
+  // Fundamentals (TTM) from quarterly financials — only shown when computable.
+  const epsSeq = financials.map((f) => f.eps).filter((v): v is number => v != null)
+  const revSeq = financials.map((f) => f.revenue).filter((v): v is number => v != null)
+  const ttmEps = epsSeq.length >= 4 ? epsSeq.slice(-4).reduce((a, b) => a + b, 0) : null
+  const ttmRev = revSeq.length >= 4 ? revSeq.slice(-4).reduce((a, b) => a + b, 0) : null
+  const pe = ttmEps && ttmEps > 0 && price ? price / ttmEps : null
+
   const stats = [
     { label: 'Market Cap', value: fmtBig(details.market_cap) },
     { label: 'Volume', value: fmtVol(lastBar?.v) },
+    { label: '52-wk High', value: fmt(hi52) },
+    { label: '52-wk Low', value: fmt(lo52) },
     { label: 'Day High', value: fmt(lastBar?.h) },
     { label: 'Day Low', value: fmt(lastBar?.l) },
-    { label: 'Open', value: fmt(lastBar?.o) },
-    { label: 'VWAP', value: fmt(lastBar?.vw) },
+    ...(pe != null ? [{ label: 'P/E (TTM)', value: pe.toFixed(2) }] : []),
+    ...(ttmRev != null ? [{ label: 'Revenue (TTM)', value: fmtBig(ttmRev) }] : []),
+    ...(ttmEps != null ? [{ label: 'EPS (TTM)', value: '$' + ttmEps.toFixed(2) }] : []),
   ]
 
   const faqs = [
@@ -244,22 +246,40 @@ export default async function StockPage({ params }: PageProps) {
     ],
   }
 
-  const popularStocks = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'TSLA', 'NVDA', 'META', 'NFLX']
-    .filter((s) => s !== symbol)
-    .slice(0, 6)
+  const relatedStocks = popular.filter((s) => s.symbol !== symbol).slice(0, 6)
 
-  const ChangeBadge = dayChangePct != null && (
-    <div className="flex items-center gap-1.5">
-      {isUp ? (
-        <ArrowUpRight size={18} className="text-success" />
-      ) : (
-        <ArrowDownRight size={18} className="text-danger" />
+  // Identity block (passed into the client chart so it sits beside the price).
+  const identity = (
+    <div>
+      <div className="mb-2 flex items-center gap-2">
+        <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-foreground/80">
+          {symbol}
+        </span>
+        {details.primary_exchange && (
+          <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-muted-foreground">
+            {details.primary_exchange}
+          </span>
+        )}
+      </div>
+      <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{details.name}</h1>
+      {details.market_cap != null && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          Market cap <span className="text-foreground/70">{fmtBig(details.market_cap)}</span>
+        </p>
       )}
-      <span className={`text-sm font-semibold tabular-nums ${isUp ? 'text-success' : 'text-danger'}`}>
-        {isUp ? '+' : ''}{dayChange?.toFixed(2)} ({isUp ? '+' : ''}{dayChangePct.toFixed(2)}%)
-      </span>
     </div>
   )
+
+  // Break the long company description into readable paragraphs.
+  const aboutParagraphs: string[] = (() => {
+    if (!details.description) return []
+    const sentences = details.description.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [details.description]
+    const paras: string[] = []
+    for (let i = 0; i < sentences.length; i += 3) {
+      paras.push(sentences.slice(i, i + 3).join("").trim())
+    }
+    return paras
+  })()
 
   // ── Layout ───────────────────────────────────────────────────────────────────
 
@@ -284,42 +304,23 @@ export default async function StockPage({ params }: PageProps) {
             <span className="text-foreground">{symbol}</span>
           </div>
 
-          {/* Identity + price */}
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <div className="mb-2 flex items-center gap-2">
-                <span className="rounded-md bg-white/[0.07] px-2 py-0.5 font-mono text-xs font-semibold tracking-wide text-foreground/80">
-                  {symbol}
-                </span>
-                {details.primary_exchange && (
-                  <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                    {details.primary_exchange}
-                  </span>
+          {/* Outlined chart section: identity + timeframe-aware delta + chart */}
+          {history.length > 1 ? (
+            <StockChart
+              identity={identity}
+              price={price ?? null}
+              points={history.map((c) => ({ t: c.t, v: c.c }))}
+              dayChange={dayChange}
+              dayChangePct={dayChangePct}
+            />
+          ) : (
+            <div className="rounded-2xl border border-border bg-card p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                {identity}
+                {price != null && (
+                  <p className="text-4xl font-bold tracking-tight tabular-nums text-foreground">{fmt(price)}</p>
                 )}
               </div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground">{details.name}</h1>
-              {details.market_cap != null && (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Market cap <span className="text-foreground/70">{fmtBig(details.market_cap)}</span>
-                </p>
-              )}
-            </div>
-            {price != null && (
-              <div className="text-right">
-                <p className="text-4xl font-bold tracking-tight tabular-nums text-foreground">{fmt(price)}</p>
-                <div className="mt-1.5 flex justify-end">{ChangeBadge}</div>
-              </div>
-            )}
-          </div>
-
-          {/* Full-width chart */}
-          {history.length > 1 && (
-            <div className="mt-8">
-              <EngineChart
-                points={history.map((c) => ({ t: c.t, v: c.c }))}
-                intraday={intraday}
-                livePrice={livePrice}
-              />
             </div>
           )}
         </section>
@@ -348,22 +349,23 @@ export default async function StockPage({ params }: PageProps) {
                 ))}
               </div>
 
+              {/* AI overview + sentiment, upcoming events, timeline */}
+              <StockInsight symbol={symbol} />
+
               {/* Revenue + EPS */}
               <FinancialsCharts periods={financials} />
 
-              {/* AI timeline + upcoming events */}
-              <StockInsight symbol={symbol} />
-
-              {/* Win rate (black & white) */}
-              <DonutChart candles={slimCandles} symbol={symbol} />
-
-              {/* About */}
-              {details.description && (
+              {/* About (full company description, lower + better formatted) */}
+              {aboutParagraphs.length > 0 && (
                 <div className="rounded-2xl border border-border bg-card p-6">
                   <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
                     About {details.name}
                   </p>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{details.description}</p>
+                  <div className="space-y-3">
+                    {aboutParagraphs.map((para, i) => (
+                      <p key={i} className="text-sm leading-relaxed text-muted-foreground">{para}</p>
+                    ))}
+                  </div>
                   {(details.total_employees || details.homepage_url) && (
                     <div className="mt-4 flex items-center gap-6 border-t border-border pt-4">
                       {details.total_employees && (
@@ -392,6 +394,9 @@ export default async function StockPage({ params }: PageProps) {
                   )}
                 </div>
               )}
+
+              {/* Win rate (black & white) */}
+              <DonutChart candles={slimCandles} symbol={symbol} />
 
               {/* How to trade */}
               <div className="rounded-2xl border border-border bg-card p-6">
@@ -464,26 +469,15 @@ export default async function StockPage({ params }: PageProps) {
                 ))}
               </div>
 
-              {/* Related */}
-              <div className="rounded-2xl border border-border bg-card p-6">
-                <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
-                  More stocks to practice
-                </p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {popularStocks.map((s) => (
-                    <a
-                      key={s}
-                      href={`/stocks/${s}`}
-                      className="flex items-center gap-2 rounded-lg border border-border bg-white/[0.02] px-3 py-2.5 transition-colors hover:bg-white/[0.04]"
-                    >
-                      <div className="flex h-6 w-6 items-center justify-center rounded-md bg-white/[0.06] text-[10px] font-bold text-muted-foreground">
-                        {s.slice(0, 2)}
-                      </div>
-                      <span className="text-[13px] font-medium text-foreground/90">{s}</span>
-                    </a>
-                  ))}
+              {/* Related — price + chart preview, like the market grid */}
+              {relatedStocks.length > 0 && (
+                <div>
+                  <p className="mb-3 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                    More stocks to practice
+                  </p>
+                  <PopularStocks stocks={relatedStocks} />
                 </div>
-              </div>
+              )}
 
               {/* Footer note */}
               <div className="flex items-center justify-between border-t border-border pt-6">
