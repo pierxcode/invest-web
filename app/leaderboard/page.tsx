@@ -2,51 +2,43 @@
 
 import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { usePortfolio, holdingsValue, STARTING_BALANCE } from "@/lib/store/portfolio"
+import { usePortfolio, STARTING_BALANCE } from "@/lib/store/portfolio"
+import { usePortfolioValue } from "@/lib/store/use-portfolio-value"
 import { SiteNav } from "@/components/site-nav"
 import { Button } from "@/components/ui/button"
 import { IconLeaderboard } from "@/components/nav-icons"
 
 const eur = (n: number) => "€" + n.toLocaleString("en-US", { maximumFractionDigits: 0 })
 
-// Sample global field (the iOS app shows a worldwide leaderboard).
-const FIELD: { name: string; value: number }[] = [
-  { name: "BullishApe123", value: 2_473_000 },
-  { name: "DiamondHands_EU", value: 2_348_000 },
-  { name: "TeslaOrBust", value: 2_126_000 },
-  { name: "MarketWizard99", value: 1_984_000 },
-  { name: "StockSavant", value: 1_871_000 },
-  { name: "QuantQueen", value: 1_733_000 },
-  { name: "AlphaSeeker", value: 1_642_000 },
-  { name: "DipBuyer", value: 1_510_000 },
-  { name: "LongGameLuca", value: 1_402_000 },
-  { name: "SteadyEddie", value: 1_268_000 },
-  { name: "PaperHandsPete", value: 1_124_000 },
-  { name: "RookieRiya", value: 1_041_000 },
-]
+interface Row {
+  username: string
+  value: number
+  isUser?: boolean
+}
 
 export default function LeaderboardPage() {
-  const { hydrated, isOnboarded, account, cash, positions } = usePortfolio()
-  const [prices, setPrices] = useState<Record<string, number>>({})
+  const { hydrated, isOnboarded, account } = usePortfolio()
+  const { totalValue } = usePortfolioValue()
+  const [field, setField] = useState<Row[]>([])
+  const [loading, setLoading] = useState(true)
 
-  const symbolsKey = positions.map((p) => p.symbol).join(",")
   useEffect(() => {
-    if (!symbolsKey) return
-    fetch(`/api/quotes?symbols=${symbolsKey}`)
+    fetch("/api/leaderboard")
       .then((r) => r.json())
-      .then((j) => setPrices(j.prices ?? {}))
+      .then((j) => setField(j.rows ?? []))
       .catch(() => {})
-  }, [symbolsKey])
-
-  const userValue = cash + holdingsValue(positions, prices)
+      .finally(() => setLoading(false))
+  }, [])
 
   const rows = useMemo(() => {
-    const all = FIELD.map((f) => ({ ...f, isUser: false }))
-    if (isOnboarded && account) {
-      all.push({ name: account.username, value: userValue, isUser: true })
-    }
-    return all.sort((a, b) => b.value - a.value).map((r, i) => ({ ...r, rank: i + 1 }))
-  }, [isOnboarded, account, userValue])
+    // Merge in the signed-in user's live value (replace their server row, which
+    // may be a tick stale) and re-rank.
+    const mine = account?.username
+    const others = field.filter((r) => !(mine && r.username === mine))
+    const all: Row[] = [...others]
+    if (isOnboarded && account) all.push({ username: account.username, value: totalValue, isUser: true })
+    return all.sort((a, b) => b.value - a.value).slice(0, 50).map((r, i) => ({ ...r, rank: i + 1 }))
+  }, [field, account, isOnboarded, totalValue])
 
   const medals = ["🥇", "🥈", "🥉"]
 
@@ -60,7 +52,7 @@ export default function LeaderboardPage() {
           </span>
           <div>
             <h1 className="text-3xl font-semibold tracking-tight text-white">Global leaderboard</h1>
-            <p className="text-sm text-muted-foreground">Ranked by total portfolio value · €1M start</p>
+            <p className="text-sm text-muted-foreground">Real traders, ranked by total portfolio value · €1M start</p>
           </div>
         </div>
 
@@ -73,40 +65,46 @@ export default function LeaderboardPage() {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-card">
-          {rows.map((r, i) => {
-            const ret = ((r.value - STARTING_BALANCE) / STARTING_BALANCE) * 100
-            const up = ret >= 0
-            return (
-              <div
-                key={`${r.name}-${i}`}
-                className={`flex items-center gap-3 px-5 py-3.5 ${i < rows.length - 1 ? "border-b border-border" : ""} ${
-                  r.isUser ? "bg-white/[0.05]" : ""
-                }`}
-              >
-                <span className="w-7 text-center text-sm">
-                  {r.rank <= 3 ? medals[r.rank - 1] : <span className="font-mono text-xs text-muted-foreground">#{r.rank}</span>}
-                </span>
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-bold text-muted-foreground">
-                  {r.name.slice(0, 2).toUpperCase()}
-                </span>
-                <span className="flex-1 truncate text-sm font-medium text-foreground">
-                  {r.name}
-                  {r.isUser && <span className="ml-2 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-black">YOU</span>}
-                </span>
-                <span className={`hidden text-xs tabular-nums sm:block ${up ? "text-success" : "text-danger"}`}>
-                  {up ? "+" : ""}
-                  {ret.toFixed(1)}%
-                </span>
-                <span className="w-28 text-right text-sm font-semibold tabular-nums text-foreground">{eur(r.value)}</span>
-              </div>
-            )
-          })}
-        </div>
-
-        <p className="mt-4 text-center text-xs text-muted-foreground/60">
-          Sample global field · your rank updates live with your portfolio value.
-        </p>
+        {loading ? (
+          <div className="space-y-2">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className="h-14 animate-pulse rounded-xl bg-white/[0.04]" />
+            ))}
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="text-muted-foreground">No traders yet — be the first.</p>
+        ) : (
+          <div className="overflow-hidden rounded-2xl border border-border bg-card">
+            {rows.map((r, i) => {
+              const ret = ((r.value - STARTING_BALANCE) / STARTING_BALANCE) * 100
+              const up = ret >= 0
+              return (
+                <div
+                  key={`${r.username}-${i}`}
+                  className={`flex items-center gap-3 px-5 py-3.5 ${i < rows.length - 1 ? "border-b border-border" : ""} ${
+                    r.isUser ? "bg-white/[0.05]" : ""
+                  }`}
+                >
+                  <span className="w-7 text-center text-sm">
+                    {r.rank! <= 3 ? medals[r.rank! - 1] : <span className="font-mono text-xs text-muted-foreground">#{r.rank}</span>}
+                  </span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[11px] font-bold text-muted-foreground">
+                    {r.username.slice(0, 2).toUpperCase()}
+                  </span>
+                  <span className="flex-1 truncate text-sm font-medium text-foreground">
+                    {r.username}
+                    {r.isUser && <span className="ml-2 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-bold text-black">YOU</span>}
+                  </span>
+                  <span className={`hidden text-xs tabular-nums sm:block ${up ? "text-success" : "text-danger"}`}>
+                    {up ? "+" : ""}
+                    {ret.toFixed(1)}%
+                  </span>
+                  <span className="w-28 text-right text-sm font-semibold tabular-nums text-foreground">{eur(r.value)}</span>
+                </div>
+              )
+            })}
+          </div>
+        )}
       </div>
     </main>
   )

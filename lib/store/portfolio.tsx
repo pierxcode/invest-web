@@ -1,14 +1,14 @@
 "use client"
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
+import type { User } from "@supabase/supabase-js"
+import { supabase } from "@/lib/supabase/client"
 
-// Client-side simulator that mirrors the iOS app's data model (cash / positions
-// / transactions, €1,000,000 start). Persisted to localStorage so the whole
-// trade → portfolio loop works on web with zero backend. Swappable to Supabase
-// later (same shapes as DBPortfolio / DBPosition / DBTransaction).
+// Supabase-backed portfolio. Auth + cash/positions/transactions live in the
+// same tables as the iOS app (a DB trigger creates a €1,000,000 portfolio on
+// signup). Watchlist + resting limit orders are kept locally per user.
 
 export const STARTING_BALANCE = 1_000_000
-const KEY = "invest.sim.v1"
 
 export interface Position {
   symbol: string
@@ -17,7 +17,6 @@ export interface Position {
   quantity: number
   averageCost: number
 }
-
 export interface Transaction {
   id: string
   symbol: string
@@ -28,12 +27,10 @@ export interface Transaction {
   total: number
   executedAt: number
 }
-
 export interface Account {
   username: string
   createdAt: number
 }
-
 export interface Order {
   id: string
   symbol: string
@@ -46,249 +43,285 @@ export interface Order {
   filledAt?: number
 }
 
-interface State {
+type TradeResult = { ok: true } | { ok: false; error: string }
+
+interface ServerData {
+  account: Account | null
+  portfolioId: string | null
+  cash: number
+  positions: Position[]
+  transactions: Transaction[]
+}
+interface LocalData {
+  watchlist: string[]
+  orders: Order[]
+}
+
+interface Ctx {
+  hydrated: boolean
+  loading: boolean
+  isOnboarded: boolean
+  email: string | null
   account: Account | null
   cash: number
   positions: Position[]
   transactions: Transaction[]
   watchlist: string[]
   orders: Order[]
-}
-
-type TradeResult = { ok: true } | { ok: false; error: string }
-
-interface Ctx extends State {
-  hydrated: boolean
-  isOnboarded: boolean
-  signUp: (username: string) => void
-  rename: (username: string) => void
-  buy: (symbol: string, name: string, quantity: number, price: number, exchange?: string) => TradeResult
-  sell: (symbol: string, quantity: number, price: number) => TradeResult
+  signUp: (email: string, password: string) => Promise<TradeResult>
+  signIn: (email: string, password: string) => Promise<TradeResult>
+  signOut: () => Promise<void>
+  rename: (username: string) => Promise<void>
+  buy: (symbol: string, name: string, quantity: number, price: number, exchange?: string) => Promise<TradeResult>
+  sell: (symbol: string, quantity: number, price: number) => Promise<TradeResult>
   placeOrder: (side: "buy" | "sell", symbol: string, name: string, quantity: number, limitPrice: number) => TradeResult
   cancelOrder: (id: string) => void
-  fillOrders: (prices: Record<string, number>) => void
+  fillOrders: (prices: Record<string, number>) => Promise<void>
   positionFor: (symbol: string) => Position | undefined
   toggleWatch: (symbol: string) => void
-  reset: () => void
+  reset: () => Promise<void>
 }
 
-const EMPTY: State = { account: null, cash: STARTING_BALANCE, positions: [], transactions: [], watchlist: [], orders: [] }
+const EMPTY_DATA: ServerData = { account: null, portfolioId: null, cash: STARTING_BALANCE, positions: [], transactions: [] }
+const EMPTY_LOCAL: LocalData = { watchlist: [], orders: [] }
 
 const PortfolioContext = createContext<Ctx | null>(null)
 
-function uid() {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36)
-}
-
-// Execute any open limit orders whose condition is met by `prices`. Buy fills
-// when price ≤ limit, sell when price ≥ limit; fills at the limit price. Orders
-// that can't be afforded / lack shares are canceled. Pure on State.
-function applyFills(s: State, prices: Record<string, number>): State {
-  if (!s.orders.some((o) => o.status === "open")) return s
-  let cash = s.cash
-  const positions = s.positions.map((p) => ({ ...p }))
-  let transactions = s.transactions
-  let changed = false
-  const orders = s.orders.map((o) => {
-    if (o.status !== "open") return o
-    const price = prices[o.symbol]
-    if (price == null) return o
-    const meets = o.side === "buy" ? price <= o.limitPrice : price >= o.limitPrice
-    if (!meets) return o
-    if (o.side === "buy") {
-      const cost = o.quantity * o.limitPrice
-      if (cost > cash) {
-        changed = true
-        return { ...o, status: "canceled" as const }
-      }
-      const i = positions.findIndex((p) => p.symbol === o.symbol)
-      if (i >= 0) {
-        const p = positions[i]
-        const tq = p.quantity + o.quantity
-        positions[i] = { ...p, quantity: tq, averageCost: (p.quantity * p.averageCost + cost) / tq }
-      } else {
-        positions.push({ symbol: o.symbol, name: o.name, quantity: o.quantity, averageCost: o.limitPrice })
-      }
-      cash -= cost
-      transactions = [
-        { id: uid(), symbol: o.symbol, name: o.name, type: "buy", quantity: o.quantity, price: o.limitPrice, total: cost, executedAt: Date.now() },
-        ...transactions,
-      ]
-      changed = true
-      return { ...o, status: "filled" as const, filledAt: Date.now() }
-    } else {
-      const i = positions.findIndex((p) => p.symbol === o.symbol)
-      if (i < 0 || positions[i].quantity < o.quantity) {
-        changed = true
-        return { ...o, status: "canceled" as const }
-      }
-      const p = positions[i]
-      const proceeds = o.quantity * o.limitPrice
-      if (p.quantity - o.quantity <= 1e-9) positions.splice(i, 1)
-      else positions[i] = { ...p, quantity: p.quantity - o.quantity }
-      cash += proceeds
-      transactions = [
-        { id: uid(), symbol: o.symbol, name: o.name, type: "sell", quantity: o.quantity, price: o.limitPrice, total: proceeds, executedAt: Date.now() },
-        ...transactions,
-      ]
-      changed = true
-      return { ...o, status: "filled" as const, filledAt: Date.now() }
-    }
-  })
-  return changed ? { ...s, cash, positions, transactions, orders } : s
-}
+const nowIso = () => new Date().toISOString()
+const num = (v: unknown) => (typeof v === "number" ? v : Number(v) || 0)
+const localKey = (uid: string) => `invest.local.${uid}`
 
 export function PortfolioProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<State>(EMPTY)
+  const [user, setUser] = useState<User | null>(null)
   const [hydrated, setHydrated] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [data, setData] = useState<ServerData>(EMPTY_DATA)
+  const [local, setLocal] = useState<LocalData>(EMPTY_LOCAL)
+  const dataRef = useRef(data)
+  dataRef.current = data
 
-  // Load once on mount (client only).
-  useEffect(() => {
+  const loadLocal = useCallback((uid: string) => {
     try {
-      const raw = localStorage.getItem(KEY)
-      if (raw) setState({ ...EMPTY, ...JSON.parse(raw) })
+      const raw = localStorage.getItem(localKey(uid))
+      setLocal(raw ? { ...EMPTY_LOCAL, ...JSON.parse(raw) } : EMPTY_LOCAL)
     } catch {
-      /* ignore */
+      setLocal(EMPTY_LOCAL)
     }
-    setHydrated(true)
   }, [])
 
-  // Persist on change (after hydration).
-  useEffect(() => {
-    if (!hydrated) return
+  const loadPortfolio = useCallback(async (uid: string) => {
+    setLoading(true)
     try {
-      localStorage.setItem(KEY, JSON.stringify(state))
-    } catch {
-      /* ignore */
-    }
-  }, [state, hydrated])
-
-  const signUp = useCallback((username: string) => {
-    setState({
-      account: { username: username.trim() || "Investor", createdAt: Date.now() },
-      cash: STARTING_BALANCE,
-      positions: [],
-      transactions: [],
-      watchlist: [],
-      orders: [],
-    })
-  }, [])
-
-  const rename = useCallback((username: string) => {
-    setState((s) => (s.account ? { ...s, account: { ...s.account, username: username.trim() || s.account.username } } : s))
-  }, [])
-
-  const buy = useCallback<Ctx["buy"]>((symbol, name, quantity, price, exchange) => {
-    if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
-    const cost = quantity * price
-    let result: TradeResult = { ok: true }
-    setState((s) => {
-      if (cost > s.cash) {
-        result = { ok: false, error: "Insufficient funds." }
-        return s
+      const { data: pf } = await supabase.from("portfolios").select("*").eq("user_id", uid).limit(1)
+      const portfolio = pf?.[0]
+      if (!portfolio) {
+        setData({ ...EMPTY_DATA, cash: STARTING_BALANCE })
+        return
       }
-      const positions = [...s.positions]
-      const i = positions.findIndex((p) => p.symbol === symbol)
-      if (i >= 0) {
-        const p = positions[i]
-        const totalQty = p.quantity + quantity
-        positions[i] = {
-          ...p,
-          quantity: totalQty,
-          averageCost: (p.quantity * p.averageCost + cost) / totalQty,
-        }
+      const [{ data: prof }, { data: pos }, { data: txs }] = await Promise.all([
+        supabase.from("profiles").select("username").eq("id", uid).limit(1),
+        supabase.from("positions").select("*").eq("portfolio_id", portfolio.id).order("symbol"),
+        supabase.from("transactions").select("*").eq("portfolio_id", portfolio.id).order("executed_at", { ascending: false }).limit(200),
+      ])
+      setData({
+        account: { username: prof?.[0]?.username ?? "Investor", createdAt: Date.parse(portfolio.created_at) || Date.now() },
+        portfolioId: portfolio.id,
+        cash: num(portfolio.cash_balance),
+        positions: (pos ?? []).map((p) => ({
+          symbol: p.symbol,
+          name: p.name,
+          exchange: p.exchange,
+          quantity: num(p.quantity),
+          averageCost: num(p.average_cost),
+        })),
+        transactions: (txs ?? []).map((t) => ({
+          id: t.id,
+          symbol: t.symbol,
+          name: t.name,
+          type: t.type,
+          quantity: num(t.quantity),
+          price: num(t.price),
+          total: num(t.total),
+          executedAt: Date.parse(t.executed_at) || Date.now(),
+        })),
+      })
+    } catch {
+      /* keep prior state */
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // Auth lifecycle.
+  useEffect(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user ?? null
+      setUser(u)
+      if (u) {
+        loadLocal(u.id)
+        loadPortfolio(u.id)
       } else {
-        positions.push({ symbol, name, exchange, quantity, averageCost: price })
+        setData(EMPTY_DATA)
+        setLocal(EMPTY_LOCAL)
       }
-      const tx: Transaction = {
-        id: uid(),
-        symbol,
-        name,
-        type: "buy",
-        quantity,
-        price,
-        total: cost,
-        executedAt: Date.now(),
-      }
-      return { ...s, cash: s.cash - cost, positions, transactions: [tx, ...s.transactions] }
+      setHydrated(true)
     })
-    return result
+    return () => sub.subscription.unsubscribe()
+  }, [loadLocal, loadPortfolio])
+
+  // Persist local (watchlist + orders) per user.
+  useEffect(() => {
+    if (!user) return
+    try {
+      localStorage.setItem(localKey(user.id), JSON.stringify(local))
+    } catch {
+      /* ignore */
+    }
+  }, [local, user])
+
+  const signUp = useCallback<Ctx["signUp"]>(async (email, password) => {
+    const { data: res, error } = await supabase.auth.signUp({ email, password })
+    if (error) return { ok: false, error: error.message }
+    // Auto-confirm on → active session. Wait for the DB trigger to provision.
+    await new Promise((r) => setTimeout(r, 1600))
+    if (res.user) await loadPortfolio(res.user.id)
+    return { ok: true }
+  }, [loadPortfolio])
+
+  const signIn = useCallback<Ctx["signIn"]>(async (email, password) => {
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) return { ok: false, error: error.message }
+    return { ok: true }
   }, [])
 
-  const sell = useCallback<Ctx["sell"]>((symbol, quantity, price) => {
-    if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
-    let result: TradeResult = { ok: true }
-    setState((s) => {
-      const positions = [...s.positions]
-      const i = positions.findIndex((p) => p.symbol === symbol)
-      if (i < 0 || positions[i].quantity < quantity) {
-        result = { ok: false, error: "Insufficient shares." }
-        return s
-      }
-      const p = positions[i]
-      const proceeds = quantity * price
-      if (p.quantity - quantity <= 1e-9) positions.splice(i, 1)
-      else positions[i] = { ...p, quantity: p.quantity - quantity }
-      const tx: Transaction = {
-        id: uid(),
-        symbol,
-        name: p.name,
-        type: "sell",
-        quantity,
-        price,
-        total: proceeds,
-        executedAt: Date.now(),
-      }
-      return { ...s, cash: s.cash + proceeds, positions, transactions: [tx, ...s.transactions] }
-    })
-    return result
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut()
   }, [])
+
+  const rename = useCallback(async (username: string) => {
+    const u = username.trim()
+    if (!u || !user) return
+    await supabase.from("profiles").update({ username: u, updated_at: nowIso() }).eq("id", user.id)
+    setData((d) => (d.account ? { ...d, account: { ...d.account, username: u } } : d))
+  }, [user])
+
+  const buy = useCallback<Ctx["buy"]>(
+    async (symbol, name, quantity, price, exchange) => {
+      const d = dataRef.current
+      if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
+      if (!user || !d.portfolioId) return { ok: false, error: "Please sign in first." }
+      const cost = quantity * price
+      if (cost > d.cash) return { ok: false, error: "Insufficient funds." }
+      try {
+        await supabase.from("transactions").insert({ portfolio_id: d.portfolioId, symbol, name, type: "buy", quantity, price, total: cost })
+        const existing = d.positions.find((p) => p.symbol === symbol)
+        if (existing) {
+          const tq = existing.quantity + quantity
+          const navg = (existing.quantity * existing.averageCost + cost) / tq
+          await supabase.from("positions").update({ quantity: tq, average_cost: navg, updated_at: nowIso() }).eq("portfolio_id", d.portfolioId).eq("symbol", symbol)
+        } else {
+          await supabase.from("positions").insert({ portfolio_id: d.portfolioId, symbol, name, exchange: exchange ?? "", currency: "USD", quantity, average_cost: price })
+        }
+        await supabase.from("portfolios").update({ cash_balance: d.cash - cost, updated_at: nowIso() }).eq("id", d.portfolioId)
+        await loadPortfolio(user.id)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Trade failed." }
+      }
+    },
+    [user, loadPortfolio]
+  )
+
+  const sell = useCallback<Ctx["sell"]>(
+    async (symbol, quantity, price) => {
+      const d = dataRef.current
+      if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
+      if (!user || !d.portfolioId) return { ok: false, error: "Please sign in first." }
+      const existing = d.positions.find((p) => p.symbol === symbol)
+      if (!existing || existing.quantity < quantity) return { ok: false, error: "Insufficient shares." }
+      const proceeds = quantity * price
+      try {
+        await supabase.from("transactions").insert({ portfolio_id: d.portfolioId, symbol, name: existing.name, type: "sell", quantity, price, total: proceeds })
+        if (existing.quantity - quantity <= 1e-9) {
+          await supabase.from("positions").delete().eq("portfolio_id", d.portfolioId).eq("symbol", symbol)
+        } else {
+          await supabase.from("positions").update({ quantity: existing.quantity - quantity, updated_at: nowIso() }).eq("portfolio_id", d.portfolioId).eq("symbol", symbol)
+        }
+        await supabase.from("portfolios").update({ cash_balance: d.cash + proceeds, updated_at: nowIso() }).eq("id", d.portfolioId)
+        await loadPortfolio(user.id)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : "Trade failed." }
+      }
+    },
+    [user, loadPortfolio]
+  )
 
   const placeOrder = useCallback<Ctx["placeOrder"]>((side, symbol, name, quantity, limitPrice) => {
     if (quantity <= 0) return { ok: false, error: "Enter a quantity." }
     if (limitPrice <= 0) return { ok: false, error: "Enter a limit price." }
-    const order: Order = {
-      id: uid(),
-      symbol,
-      name,
-      side,
-      quantity,
-      limitPrice,
-      status: "open",
-      createdAt: Date.now(),
-    }
-    // Fill immediately if already in range, otherwise leave it resting.
-    setState((s) => ({ ...s, orders: [order, ...s.orders] }))
+    const order: Order = { id: Math.random().toString(36).slice(2), symbol, name, side, quantity, limitPrice, status: "open", createdAt: Date.now() }
+    setLocal((l) => ({ ...l, orders: [order, ...l.orders] }))
     return { ok: true }
   }, [])
 
   const cancelOrder = useCallback((id: string) => {
-    setState((s) => ({ ...s, orders: s.orders.map((o) => (o.id === id && o.status === "open" ? { ...o, status: "canceled" } : o)) }))
+    setLocal((l) => ({ ...l, orders: l.orders.map((o) => (o.id === id && o.status === "open" ? { ...o, status: "canceled" } : o)) }))
   }, [])
 
-  const fillOrders = useCallback((prices: Record<string, number>) => {
-    setState((s) => applyFills(s, prices))
-  }, [])
+  const fillOrders = useCallback<Ctx["fillOrders"]>(
+    async (prices) => {
+      const open = local.orders.filter((o) => o.status === "open")
+      for (const o of open) {
+        const price = prices[o.symbol]
+        if (price == null) continue
+        const meets = o.side === "buy" ? price <= o.limitPrice : price >= o.limitPrice
+        if (!meets) continue
+        const res = o.side === "buy" ? await buy(o.symbol, o.name, o.quantity, o.limitPrice) : await sell(o.symbol, o.quantity, o.limitPrice)
+        setLocal((l) => ({
+          ...l,
+          orders: l.orders.map((x) => (x.id === o.id ? { ...x, status: res.ok ? "filled" : "canceled", filledAt: Date.now() } : x)),
+        }))
+      }
+    },
+    [local.orders, buy, sell]
+  )
 
-  const positionFor = useCallback((symbol: string) => state.positions.find((p) => p.symbol === symbol), [state.positions])
+  const reset = useCallback(async () => {
+    const d = dataRef.current
+    if (!user || !d.portfolioId) return
+    await supabase.from("positions").delete().eq("portfolio_id", d.portfolioId)
+    await supabase.from("transactions").delete().eq("portfolio_id", d.portfolioId)
+    await supabase.from("portfolios").update({ cash_balance: STARTING_BALANCE, updated_at: nowIso() }).eq("id", d.portfolioId)
+    await supabase.from("profiles").update({ points: 0, badges: [], updated_at: nowIso() }).eq("id", user.id)
+    setLocal(EMPTY_LOCAL)
+    await loadPortfolio(user.id)
+  }, [user, loadPortfolio])
+
+  const positionFor = useCallback((symbol: string) => dataRef.current.positions.find((p) => p.symbol === symbol), [])
 
   const toggleWatch = useCallback((symbol: string) => {
-    setState((s) => ({
-      ...s,
-      watchlist: s.watchlist.includes(symbol)
-        ? s.watchlist.filter((x) => x !== symbol)
-        : [...s.watchlist, symbol],
+    setLocal((l) => ({
+      ...l,
+      watchlist: l.watchlist.includes(symbol) ? l.watchlist.filter((x) => x !== symbol) : [...l.watchlist, symbol],
     }))
   }, [])
 
-  const reset = useCallback(() => setState(EMPTY), [])
-
   const value = useMemo<Ctx>(
     () => ({
-      ...state,
       hydrated,
-      isOnboarded: !!state.account,
+      loading,
+      isOnboarded: !!user,
+      email: user?.email ?? null,
+      account: data.account,
+      cash: data.cash,
+      positions: data.positions,
+      transactions: data.transactions,
+      watchlist: local.watchlist,
+      orders: local.orders,
       signUp,
+      signIn,
+      signOut,
       rename,
       buy,
       sell,
@@ -299,7 +332,7 @@ export function PortfolioProvider({ children }: { children: React.ReactNode }) {
       toggleWatch,
       reset,
     }),
-    [state, hydrated, signUp, rename, buy, sell, placeOrder, cancelOrder, fillOrders, positionFor, toggleWatch, reset]
+    [hydrated, loading, user, data, local, signUp, signIn, signOut, rename, buy, sell, placeOrder, cancelOrder, fillOrders, positionFor, toggleWatch, reset]
   )
 
   return <PortfolioContext.Provider value={value}>{children}</PortfolioContext.Provider>

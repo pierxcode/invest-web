@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
-import { Check, Pencil, Trophy, Star, Trash2 } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { Check, Pencil, Trophy, Star, Trash2, LogOut } from "lucide-react"
 import { usePortfolio } from "@/lib/store/portfolio"
 import { usePortfolioValue } from "@/lib/store/use-portfolio-value"
 import { computeAchievements } from "@/lib/achievements"
@@ -13,7 +14,8 @@ import { Input } from "@/components/ui/input"
 const eur = (n: number) => "€" + n.toLocaleString("en-US", { maximumFractionDigits: 0 })
 
 export default function ProfilePage() {
-  const { hydrated, isOnboarded, account, positions, transactions, watchlist, rename, toggleWatch, reset } =
+  const router = useRouter()
+  const { hydrated, isOnboarded, account, email, positions, transactions, watchlist, rename, toggleWatch, reset, signOut } =
     usePortfolio()
   const { totalValue, totalReturn } = usePortfolioValue()
   const a = useMemo(() => computeAchievements({ transactions, positions, totalValue }), [transactions, positions, totalValue])
@@ -69,8 +71,16 @@ export default function ProfilePage() {
                 </button>
               </div>
             )}
-            <p className="text-sm text-muted-foreground">Member since {memberSince}</p>
+            <p className="text-sm text-muted-foreground">
+              {email ? <>{email} · </> : null}Member since {memberSince}
+            </p>
           </div>
+          <button
+            onClick={async () => { await signOut(); router.push("/") }}
+            className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <LogOut size={14} /> Log out
+          </button>
         </div>
 
         {/* Level strip */}

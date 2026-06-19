@@ -33,6 +33,7 @@ export default function BuyPanel({
   const [shares, setShares] = useState("1")
   const [limit, setLimit] = useState(price.toFixed(2))
   const [flash, setFlash] = useState<{ ok: boolean; msg: string } | null>(null)
+  const [busy, setBusy] = useState(false)
 
   const held = positionFor(symbol)
   const numShares = Math.max(0, parseFloat(shares) || 0)
@@ -40,7 +41,7 @@ export default function BuyPanel({
   const fillPrice = orderType === "limit" ? limitNum : price
   const total = numShares * fillPrice
 
-  function execute() {
+  async function execute() {
     setFlash(null)
     if (orderType === "limit") {
       const res = placeOrder(tab, symbol, name, numShares, limitNum)
@@ -51,7 +52,9 @@ export default function BuyPanel({
       )
       return
     }
-    const res = tab === "buy" ? buy(symbol, name, numShares, price, exchange) : sell(symbol, numShares, price)
+    setBusy(true)
+    const res = tab === "buy" ? await buy(symbol, name, numShares, price, exchange) : await sell(symbol, numShares, price)
+    setBusy(false)
     setFlash(
       res.ok
         ? { ok: true, msg: `${tab === "buy" ? "Bought" : "Sold"} ${numShares} ${symbol} at ${fmtPrice(price)}` }
@@ -212,14 +215,16 @@ export default function BuyPanel({
         <button
           type="button"
           onClick={execute}
-          disabled={!canTrade}
+          disabled={!canTrade || busy}
           className={`flex w-full items-center justify-center gap-1.5 rounded-xl py-3 text-sm font-extrabold transition-opacity ${
             tab === "buy" ? "bg-white text-black" : "bg-danger text-white"
-          } ${canTrade ? "hover:opacity-90" : "cursor-not-allowed opacity-40"}`}
+          } ${canTrade && !busy ? "hover:opacity-90" : "cursor-not-allowed opacity-40"}`}
         >
-          {orderType === "limit"
-            ? `Place ${tab} limit order`
-            : `${tab === "buy" ? "Buy" : "Sell"} ${numShares > 0 ? `${numShares} ` : ""}${symbol}`}
+          {busy
+            ? "Processing…"
+            : orderType === "limit"
+              ? `Place ${tab} limit order`
+              : `${tab === "buy" ? "Buy" : "Sell"} ${numShares > 0 ? `${numShares} ` : ""}${symbol}`}
         </button>
       ) : (
         <Link

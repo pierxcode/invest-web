@@ -12,18 +12,31 @@ import { Input } from "@/components/ui/input"
 const PERKS = [
   { Icon: TrendingUp, title: "€1,000,000 to invest", desc: "Real prices, zero risk." },
   { Icon: Trophy, title: "Climb the leaderboard", desc: "Compete with traders worldwide." },
-  { Icon: GraduationCap, title: "Learn as you go", desc: "Lessons and an AI advisor." },
+  { Icon: GraduationCap, title: "Syncs with the app", desc: "Same account on web and iOS." },
 ]
 
 export default function OnboardingPage() {
   const router = useRouter()
-  const { signUp, isOnboarded } = usePortfolio()
+  const { signUp, signIn } = usePortfolio()
   const [step, setStep] = useState(0)
-  const [name, setName] = useState("")
+  const [mode, setMode] = useState<"signup" | "login">("signup")
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  function finish() {
-    signUp(name)
-    setStep(2)
+  async function submit(e: React.FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setBusy(true)
+    const res = mode === "signup" ? await signUp(email.trim(), password) : await signIn(email.trim(), password)
+    setBusy(false)
+    if (!res.ok) {
+      setError(res.error)
+      return
+    }
+    if (mode === "signup") setStep(2)
+    else router.push("/portfolio")
   }
 
   return (
@@ -52,45 +65,47 @@ export default function OnboardingPage() {
                 </div>
               ))}
             </div>
-            <Button size="lg" className="mt-8 w-full" onClick={() => setStep(isOnboarded ? 2 : 1)}>
+            <Button size="lg" className="mt-8 w-full" onClick={() => setStep(1)}>
               Get started <ArrowRight size={16} />
             </Button>
-            <p className="mt-4 text-xs text-muted-foreground">
-              Already exploring?{" "}
-              <Link href="/market" className="text-foreground underline-offset-2 hover:underline">
-                Browse the market
-              </Link>
-            </p>
+            <button onClick={() => { setMode("login"); setStep(1) }} className="mt-4 text-xs text-muted-foreground hover:text-foreground">
+              Already have an account? Log in
+            </button>
           </div>
         )}
 
-        {/* Step 1 — name */}
+        {/* Step 1 — auth */}
         {step === 1 && (
           <div>
-            <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">Step 1 of 1</p>
-            <h1 className="text-2xl font-semibold tracking-tight text-white">Pick a trader name</h1>
-            <p className="mt-2 text-muted-foreground">This is how you&apos;ll show up on the leaderboard.</p>
-            <form
-              className="mt-6"
-              onSubmit={(e) => {
-                e.preventDefault()
-                finish()
-              }}
-            >
+            <h1 className="text-2xl font-semibold tracking-tight text-white">
+              {mode === "signup" ? "Create your account" : "Welcome back"}
+            </h1>
+            <p className="mt-2 text-muted-foreground">
+              {mode === "signup" ? "Sign up and your €1,000,000 lands instantly." : "Log in to your portfolio."}
+            </p>
+            <form className="mt-6 space-y-3" onSubmit={submit}>
+              <Input type="email" autoComplete="email" required placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
               <Input
-                autoFocus
-                placeholder="e.g. BullishApe"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                maxLength={24}
+                type="password"
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                required
+                minLength={6}
+                placeholder="Password (min 6 characters)"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
               />
-              <Button size="lg" type="submit" className="mt-4 w-full" disabled={name.trim().length < 2}>
-                Claim my €1,000,000 <ArrowRight size={16} />
+              {error && <p className="rounded-lg bg-danger/15 px-3 py-2 text-xs font-medium text-danger">{error}</p>}
+              <Button size="lg" type="submit" className="w-full" disabled={busy || password.length < 6}>
+                {busy ? "Please wait…" : mode === "signup" ? "Claim my €1,000,000" : "Log in"}
+                {!busy && <ArrowRight size={16} />}
               </Button>
             </form>
-            <button onClick={() => setStep(0)} className="mt-4 text-xs text-muted-foreground hover:text-foreground">
-              ← Back
-            </button>
+            <div className="mt-4 flex items-center justify-between text-xs">
+              <button onClick={() => { setError(null); setMode(mode === "signup" ? "login" : "signup") }} className="text-muted-foreground hover:text-foreground">
+                {mode === "signup" ? "Already have an account? Log in" : "Need an account? Sign up"}
+              </button>
+              <button onClick={() => setStep(0)} className="text-muted-foreground hover:text-foreground">← Back</button>
+            </div>
           </div>
         )}
 
