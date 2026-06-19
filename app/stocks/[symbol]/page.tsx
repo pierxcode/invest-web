@@ -5,6 +5,7 @@ import { SiteNav } from '@/components/site-nav'
 import { PopularStocks } from '@/components/popular-stocks'
 import { getFinancials } from '@/lib/financials'
 import { getPopular } from '@/lib/market'
+import { getTickerNews, timeAgo } from '@/lib/news'
 import StockChart from './StockChart'
 import BuyPanel from './BuyPanel'
 import DonutChart from './DonutChart'
@@ -147,7 +148,7 @@ export default async function StockPage({ params }: PageProps) {
   const { symbol: raw } = await params
   const symbol = raw.toUpperCase()
 
-  const [details, prevClose, candles, history, livePrice, financials, popular] = await Promise.all([
+  const [details, prevClose, candles, history, livePrice, financials, popular, news] = await Promise.all([
     getTickerDetails(symbol),
     getPrevClose(symbol),
     getCandles(symbol),
@@ -155,6 +156,7 @@ export default async function StockPage({ params }: PageProps) {
     getSnapshot(symbol),
     getFinancials(symbol),
     getPopular(),
+    getTickerNews(symbol, 5),
   ])
 
   if (!details) notFound()
@@ -354,6 +356,31 @@ export default async function StockPage({ params }: PageProps) {
 
               {/* Revenue + EPS */}
               <FinancialsCharts periods={financials} />
+
+              {/* Latest news */}
+              {news.length > 0 && (
+                <div className="rounded-2xl border border-border bg-card p-6">
+                  <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.1em] text-muted-foreground">
+                    Latest {symbol} news
+                  </p>
+                  <div className="space-y-1">
+                    {news.map((n) => (
+                      <a
+                        key={n.id}
+                        href={n.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block rounded-lg px-2 py-2.5 transition-colors hover:bg-white/[0.03]"
+                      >
+                        <p className="text-sm font-medium leading-snug text-foreground">{n.title}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {n.publisher} · {timeAgo(n.published)}
+                        </p>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* About (full company description, lower + better formatted) */}
               {aboutParagraphs.length > 0 && (

@@ -6,14 +6,22 @@ import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { InvestLogo } from "@/components/logo"
 import { LivePresence } from "@/components/live-presence"
-import { IconHome, IconMarkets, IconLeaderboard, IconLearn, IconPortfolio } from "@/components/nav-icons"
+import {
+  IconMarkets,
+  IconLeaderboard,
+  IconLearn,
+  IconPortfolio,
+  IconNews,
+  IconAdvisor,
+} from "@/components/nav-icons"
 
 const APP_STORE = "https://apps.apple.com/us/app/invest-stock-simulator/id6761500263"
 
 const NAV = [
-  { href: "/", label: "Home", Icon: IconHome, exact: true },
-  { href: "/market", label: "Markets", Icon: IconMarkets },
   { href: "/portfolio", label: "Portfolio", Icon: IconPortfolio },
+  { href: "/market", label: "Markets", Icon: IconMarkets },
+  { href: "/news", label: "News", Icon: IconNews },
+  { href: "/advisor", label: "Advisor", Icon: IconAdvisor },
   { href: "/leaderboard", label: "Leaderboard", Icon: IconLeaderboard },
   { href: "/learn", label: "Learn", Icon: IconLearn },
 ]
@@ -30,8 +38,8 @@ export function SiteNav() {
         </Link>
 
         <nav className="flex items-center gap-0.5 text-sm sm:gap-1">
-          {NAV.map(({ href, label, Icon, exact }) => {
-            const active = exact ? pathname === href : pathname.startsWith(href)
+          {NAV.map(({ href, label, Icon }) => {
+            const active = pathname === href || pathname.startsWith(href + "/")
             return (
               <Link
                 key={href}
