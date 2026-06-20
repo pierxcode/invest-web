@@ -2,8 +2,10 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { COMPANIES } from "@/lib/companies"
 import { getLiveCaps } from "@/lib/market-caps"
+import { getCompanyStats } from "@/lib/company-stats"
 import { SiteNav } from "@/components/site-nav"
 import { CompanyLogo } from "@/components/company-logo"
+import { Sparkline } from "@/components/chart/sparkline"
 
 export const revalidate = 86400
 
@@ -22,10 +24,20 @@ function fmtCap(b: number) {
   if (b >= 10) return "$" + Math.round(b) + "B"
   return "$" + b.toFixed(1) + "B"
 }
+function fmtPrice(n: number | null) {
+  return n == null ? "—" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+function pctClass(n: number | null) {
+  return n == null ? "text-muted-foreground" : n >= 0 ? "text-success" : "text-danger"
+}
+function fmtPct(n: number | null) {
+  return n == null ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`
+}
 
 export default async function CompaniesPage() {
-  // Live caps (cached daily), falling back to the curated seed value per symbol.
-  const liveCaps = await getLiveCaps(COMPANIES.map((c) => c.symbol))
+  // Live caps + per-symbol stats (both cached daily; resilient to misses).
+  const symbols = COMPANIES.map((c) => c.symbol)
+  const [liveCaps, stats] = await Promise.all([getLiveCaps(symbols), getCompanyStats(symbols)])
   const ranked = COMPANIES.map((c) => ({ ...c, cap: liveCaps[c.symbol] ?? c.cap })).sort((a, b) => b.cap - a.cap)
   const total = ranked.reduce((s, c) => s + c.cap, 0)
   const asOf = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
@@ -59,30 +71,43 @@ export default async function CompaniesPage() {
           </header>
 
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
-            <div className="hidden grid-cols-[40px_1fr_120px_120px] gap-3 border-b border-border px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground sm:grid">
+            <div className="hidden grid-cols-[36px_1.4fr_104px_76px_76px_116px_108px] items-center gap-3 border-b border-border px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
               <span>#</span>
               <span>Company</span>
+              <span className="text-right">Price</span>
+              <span className="text-right">24h</span>
+              <span className="text-right">7d</span>
               <span className="text-right">Market cap</span>
-              <span className="text-right">Sector</span>
+              <span className="text-right">Last 7d</span>
             </div>
-            {ranked.map((c, i) => (
-              <Link
-                key={c.symbol}
-                href={`/stocks/${c.symbol}`}
-                className={`grid grid-cols-[28px_1fr_auto] items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03] sm:grid-cols-[40px_1fr_120px_120px] ${i < ranked.length - 1 ? "border-b border-border" : ""}`}
-              >
-                <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
-                <div className="flex min-w-0 items-center gap-3">
-                  <CompanyLogo symbol={c.symbol} size={32} />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">{c.name}</p>
-                    <p className="font-mono text-xs text-muted-foreground">{c.symbol}</p>
+            {ranked.map((c, i) => {
+              const st = stats[c.symbol]
+              return (
+                <Link
+                  key={c.symbol}
+                  href={`/stocks/${c.symbol}`}
+                  className={`grid grid-cols-[24px_1fr_auto] items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03] lg:grid-cols-[36px_1.4fr_104px_76px_76px_116px_108px] ${i < ranked.length - 1 ? "border-b border-border" : ""}`}
+                >
+                  <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <CompanyLogo symbol={c.symbol} size={32} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">{c.name}</p>
+                      <p className="font-mono text-xs text-muted-foreground">{c.symbol}</p>
+                    </div>
                   </div>
-                </div>
-                <span className="text-right text-sm font-semibold tabular-nums text-foreground">{fmtCap(c.cap)}</span>
-                <span className="hidden text-right text-xs text-muted-foreground sm:block">{c.sector}</span>
-              </Link>
-            ))}
+                  <span className="hidden text-right text-sm tabular-nums text-foreground lg:block">{fmtPrice(st?.price ?? null)}</span>
+                  <span className={`hidden text-right text-sm font-semibold tabular-nums lg:block ${pctClass(st?.ch24 ?? null)}`}>{fmtPct(st?.ch24 ?? null)}</span>
+                  <span className={`hidden text-right text-sm font-semibold tabular-nums lg:block ${pctClass(st?.ch7d ?? null)}`}>{fmtPct(st?.ch7d ?? null)}</span>
+                  <span className="text-right text-sm font-semibold tabular-nums text-foreground">{fmtCap(c.cap)}</span>
+                  <span className="ml-auto hidden lg:block">
+                    {st && st.spark.length > 1 ? (
+                      <Sparkline points={st.spark} up={(st.ch7d ?? 0) >= 0} width={100} height={32} />
+                    ) : null}
+                  </span>
+                </Link>
+              )
+            })}
           </div>
 
           <p className="mt-4 text-center text-xs text-muted-foreground/60">

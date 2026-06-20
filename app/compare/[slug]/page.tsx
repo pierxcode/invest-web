@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { ArrowRight } from "lucide-react"
 import { SiteNav } from "@/components/site-nav"
 import { CompanyLogo } from "@/components/company-logo"
+import { CompareChart } from "@/components/compare-chart"
 import { getStockSummary, type StockSummary } from "@/lib/stock-data"
 import { COMPARISONS, compareSlug, parseCompareSlug } from "@/lib/comparisons"
 
@@ -173,6 +174,13 @@ export default async function ComparePage({ params }: PageProps) {
           <Side s={b} />
         </div>
 
+        {/* Combined 1-year chart */}
+        {(a.series.length > 1 || b.series.length > 1) && (
+          <div className="mt-6 rounded-2xl border border-border bg-card p-5">
+            <CompareChart a={{ symbol: a.symbol, series: a.series }} b={{ symbol: b.symbol, series: b.series }} />
+          </div>
+        )}
+
         {/* Comparison table */}
         <div className="mt-8 overflow-hidden rounded-2xl border border-border">
           <table className="w-full text-sm">
@@ -229,10 +237,21 @@ export default async function ComparePage({ params }: PageProps) {
         {related.length > 0 && (
           <section className="mt-12">
             <h2 className="mb-4 text-xl font-semibold tracking-tight text-white">More comparisons</h2>
-            <div className="flex flex-wrap gap-2">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {related.map((c) => (
-                <Link key={compareSlug(c.a, c.b)} href={`/compare/${compareSlug(c.a, c.b)}`} className="rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-zinc-700 hover:text-foreground">
-                  {c.a} vs {c.b}
+                <Link
+                  key={compareSlug(c.a, c.b)}
+                  href={`/compare/${compareSlug(c.a, c.b)}`}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 transition-colors hover:border-zinc-700"
+                >
+                  <div className="flex -space-x-2">
+                    <CompanyLogo symbol={c.a} size={32} />
+                    <CompanyLogo symbol={c.b} size={32} />
+                  </div>
+                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+                    {c.a} <span className="text-muted-foreground">vs</span> {c.b}
+                  </span>
+                  <ArrowRight size={15} className="shrink-0 text-muted-foreground" />
                 </Link>
               ))}
             </div>

@@ -457,20 +457,35 @@ export default async function StockPage({ params }: PageProps) {
               {/* Invest Buy/Hold/Sell signal */}
               <RatingCard rating={rating} symbol={symbol} />
 
-              {/* Price forecast link */}
-              <Link
-                href={`/stocks/${symbol}/forecast`}
-                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-zinc-700"
-              >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-foreground">
-                  <BarChart3 size={18} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-foreground">{symbol} price forecast &amp; prediction</p>
-                  <p className="text-xs text-muted-foreground">12-month bear / base / bull targets for {symbol}.</p>
-                </div>
-                <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
-              </Link>
+              {/* Forecast + how-to-buy links */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Link
+                  href={`/stocks/${symbol}/forecast`}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-zinc-700"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-foreground">
+                    <BarChart3 size={16} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">{symbol} forecast</p>
+                    <p className="text-xs text-muted-foreground">12-month price targets</p>
+                  </div>
+                  <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+                </Link>
+                <Link
+                  href={`/how-to-buy/${symbol}`}
+                  className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 transition-colors hover:border-zinc-700"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-foreground">
+                    <Users size={16} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-semibold text-foreground">How to buy {symbol}</p>
+                    <p className="text-xs text-muted-foreground">Beginner&apos;s step-by-step</p>
+                  </div>
+                  <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+                </Link>
+              </div>
 
               {/* AI overview + sentiment, upcoming events, timeline */}
               <StockInsight symbol={symbol} />

@@ -6,6 +6,7 @@
 import { getFinancials } from "./financials"
 import { computeRating } from "./rating"
 import { COMPANIES } from "./companies"
+import type { ChartPoint } from "./chart/engine"
 
 const API = process.env.POLYGON_API_KEY
 
@@ -21,6 +22,7 @@ export interface StockSummary {
   verdict: "Buy" | "Hold" | "Sell"
   score: number
   description?: string
+  series: ChartPoint[] // ~1y of daily closes, downsampled (for compare charts)
 }
 
 async function fetchJson(url: string, revalidate: number): Promise<any | null> {
@@ -50,7 +52,8 @@ export async function getStockSummary(symbol: string): Promise<StockSummary | nu
   const d = details?.results
   if (!d && !company) return null
 
-  const closes: number[] = (hist?.results ?? []).map((b: { c: number }) => b.c).filter((c: number) => c > 0)
+  const bars: { t: number; c: number }[] = (hist?.results ?? []).filter((b: { c: number }) => b.c > 0)
+  const closes: number[] = bars.map((b) => b.c)
   const lastClose = closes.length ? closes[closes.length - 1] : null
   const t = snap?.ticker
   const live = [t?.lastTrade?.p, t?.min?.c, t?.day?.c, t?.prevDay?.c].find((v: unknown) => typeof v === "number" && (v as number) > 0) as number | undefined
@@ -77,6 +80,15 @@ export async function getStockSummary(symbol: string): Promise<StockSummary | nu
 
   const rating = computeRating({ closes, financials, pe })
 
+  // ~1y of closes, downsampled to ≤64 points for a lightweight compare chart.
+  const lastYear = bars.slice(-252)
+  const step = Math.max(1, Math.ceil(lastYear.length / 64))
+  const series: ChartPoint[] = lastYear.filter((_, i) => i % step === 0).map((b) => ({ t: b.t, v: b.c }))
+  if (lastYear.length && series[series.length - 1]?.t !== lastYear[lastYear.length - 1].t) {
+    const last = lastYear[lastYear.length - 1]
+    series.push({ t: last.t, v: last.c })
+  }
+
   return {
     symbol: sym,
     name: d?.name ?? company?.name ?? sym,
@@ -89,5 +101,6 @@ export async function getStockSummary(symbol: string): Promise<StockSummary | nu
     verdict: rating.verdict,
     score: rating.score,
     description: d?.description,
+    series,
   }
 }

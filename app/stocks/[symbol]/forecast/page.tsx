@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, TrendingUp, TrendingDown, Minus } from "lucide-r
 import { SiteNav } from "@/components/site-nav"
 import { CompanyLogo } from "@/components/company-logo"
 import { getForecast } from "@/lib/forecast"
+import { ScenarioRange } from "@/components/scenario-range"
 import { COMPANIES } from "@/lib/companies"
 
 export const revalidate = 3600
@@ -172,6 +173,11 @@ export default async function ForecastPage({ params }: PageProps) {
           <section className="mt-10">
             <h2 className="mb-1 text-xl font-semibold tracking-tight text-white">12-month price targets</h2>
             <p className="mb-4 text-sm text-muted-foreground">Algorithmic scenarios from {symbol}&apos;s historical trend and volatility.</p>
+            {f.price != null && (
+              <div className="mb-4 rounded-2xl border border-border bg-card p-5">
+                <ScenarioRange price={f.price} bear={f.bear!} base={f.base!} bull={f.bull!} />
+              </div>
+            )}
             <div className="space-y-3">
               {scenarios.map((s) => {
                 const chg = fromPrice(s.target, f.price)
