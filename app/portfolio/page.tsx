@@ -153,11 +153,6 @@ export default function PortfolioPage() {
           ))}
         </div>
 
-        {/* Auto orders */}
-        <div className="mt-4">
-          <AutoOrdersCard />
-        </div>
-
         {/* Holdings */}
         {positions.length > 0 && (
           <div className="mt-4 rounded-2xl border border-border bg-card p-6">
@@ -216,6 +211,11 @@ export default function PortfolioPage() {
           </div>
           <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
         </Link>
+
+        {/* Auto orders — directly above recent activity */}
+        <div className="mt-4">
+          <AutoOrdersCard />
+        </div>
 
         {/* Transactions */}
         {transactions.length > 0 && (
