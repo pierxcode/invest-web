@@ -1,5 +1,5 @@
 import Link from "next/link"
-import { Cpu, HeartPulse, ShieldCheck, FlaskConical, Zap, Landmark, Home, ShoppingCart, Bitcoin, Leaf, Car, Wrench } from "lucide-react"
+import { Cpu, HeartPulse, ShieldCheck, FlaskConical, Zap, Landmark, Home, ShoppingCart, Bitcoin, Leaf, Car, Wrench, CircuitBoard, Code2, Lock, Gamepad2, ShoppingBag, CreditCard } from "lucide-react"
 import { INDUSTRIES } from "@/lib/industries"
 
 const ICONS: Record<string, typeof Cpu> = {
@@ -15,11 +15,17 @@ const ICONS: Record<string, typeof Cpu> = {
   leaf: Leaf,
   car: Car,
   wrench: Wrench,
+  chip: CircuitBoard,
+  code: Code2,
+  lock: Lock,
+  gamepad: Gamepad2,
+  bag: ShoppingBag,
+  card: CreditCard,
 }
 
 export function IndustryTiles({ changes }: { changes: Record<string, number | null> }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+    <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
       {INDUSTRIES.map((ind) => {
         const Icon = ICONS[ind.icon] ?? Cpu
         const ch = changes[ind.slug]

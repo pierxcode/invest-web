@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, ArrowDownRight,
   Cpu, HeartPulse, ShieldCheck, FlaskConical, Zap, Landmark, Home, ShoppingCart, Bitcoin, Leaf, Car, Wrench,
+  CircuitBoard, Code2, Lock, Gamepad2, ShoppingBag, CreditCard,
 } from "lucide-react"
 import { INDUSTRIES, getIndustry } from "@/lib/industries"
 import { getStocks, sentimentFrom } from "@/lib/market"
@@ -20,6 +21,7 @@ const API = process.env.POLYGON_API_KEY
 const ICONS: Record<string, typeof Cpu> = {
   cpu: Cpu, health: HeartPulse, shield: ShieldCheck, flask: FlaskConical, zap: Zap, bank: Landmark,
   home: Home, cart: ShoppingCart, bitcoin: Bitcoin, leaf: Leaf, car: Car, wrench: Wrench,
+  chip: CircuitBoard, code: Code2, lock: Lock, gamepad: Gamepad2, bag: ShoppingBag, card: CreditCard,
 }
 
 interface Props {

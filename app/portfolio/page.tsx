@@ -13,6 +13,7 @@ import { CompanyLogo } from "@/components/company-logo"
 import { LearningStreak } from "@/components/learning-streak"
 import { AutoOrdersCard } from "@/components/auto-orders-card"
 import { PortfolioChart } from "@/components/portfolio-chart"
+import { MarketStatus } from "@/components/market-status"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 
@@ -93,11 +94,14 @@ export default function PortfolioPage() {
         <GuestSaveBanner />
 
         {/* Header */}
-        <div className="flex items-center justify-end gap-3">
-          <Link href="/analytics" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
-            Analytics →
-          </Link>
-          <ShareButton />
+        <div className="flex items-center justify-between gap-3">
+          <MarketStatus compact />
+          <div className="flex items-center gap-3">
+            <Link href="/analytics" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Analytics →
+            </Link>
+            <ShareButton />
+          </div>
         </div>
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <div>

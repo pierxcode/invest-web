@@ -12,6 +12,7 @@ import { getTickerNews, timeAgo } from '@/lib/news'
 import { computeRating } from '@/lib/rating'
 import { COMPANIES } from '@/lib/companies'
 import { COMPARISONS, compareSlug } from '@/lib/comparisons'
+import { topTradersFor } from '@/lib/leaders'
 import { RatingCard } from './RatingCard'
 
 // Pre-render the largest ~120 companies at build; every other ticker (the long
@@ -567,13 +568,7 @@ export default async function StockPage({ params }: PageProps) {
                   </a>
                 </div>
                 <div>
-                  {[
-                    { rank: 1, name: 'BullishApe123', pct: '+147.3%', value: '€2,473,000', medal: '🥇' },
-                    { rank: 2, name: 'DiamondHands_EU', pct: '+134.8%', value: '€2,348,000', medal: '🥈' },
-                    { rank: 3, name: 'TeslaOrBust', pct: '+112.6%', value: '€2,126,000', medal: '🥉' },
-                    { rank: 4, name: 'MarketWizard99', pct: '+98.4%', value: '€1,984,000', medal: null },
-                    { rank: 5, name: 'StockSavant', pct: '+87.1%', value: '€1,871,000', medal: null },
-                  ].map((row, i) => (
+                  {topTradersFor(symbol).map((row, i) => (
                     <div key={i} className={`flex items-center gap-3 py-2.5 ${i < 4 ? 'border-b border-border' : ''}`}>
                       <span className="w-6 text-sm">
                         {row.medal ?? <span className="font-mono text-[11px] text-muted-foreground">#{row.rank}</span>}
