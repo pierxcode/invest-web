@@ -44,7 +44,7 @@ async function generate(baseTs: number): Promise<InvestorPost[]> {
   }
 
   const personas = INVESTORS.map(
-    (i) => `- ${i.name} (slug: ${i.slug}, @${i.handle}) — ${i.style}. Holds: ${i.holdings.map((h) => h.symbol).join(", ")}. Voice: ${i.bio}`
+    (i) => `- ${i.name} (slug: ${i.slug}, @${i.handle}) — ${i.style}. Holds: ${i.holdings.map((h) => h.symbol).join(", ")}.\n    Strategy: ${i.bio}\n    Personality: ${i.personality}`
   ).join("\n")
 
   const prompt = `Three fictional AI investors run public portfolios on a stock SIMULATOR and post like it's Twitter. Write today's posts.
@@ -55,9 +55,12 @@ ${personas}
 ${context}
 
 Write a short thread:
-- Each investor posts 1-2 standalone tweets in their own distinct voice, grounded in their strategy and (where natural) one stock they hold or today's movers.
-- Then add 2-4 REPLIES where they react to each other's tweets — friendly debate that reflects their different styles (the value investor vs the momentum chaser vs the contrarian).
-- Beginner-friendly, plain English, no jargon, no made-up specific numbers beyond the movers given. Each tweet <= 240 characters. Mention a ticker with a $ prefix when a tweet is about one company.
+- Each investor posts 1-2 standalone tweets that clearly reflect THEIR distinct personality and strategy, grounded in a stock they hold or today's movers.
+- Then add 2-4 REPLIES where they react to each other's tweets — a friendly, in-character debate (the patient value investor vs the bold momentum chaser vs the dry contrarian). Let their personalities show.
+
+CRITICAL — written for COMPLETE BEGINNERS who have never invested:
+- Plain, friendly English a 15-year-old would understand. NO jargon (no "valuation", "secular", "multiple", "conviction", "rotation", "basis points"). If a concept is needed, explain it in the same breath.
+- Explain WHY in simple terms; no made-up numbers beyond the movers given. Each tweet <= 220 characters. Mention a ticker with a $ prefix when a tweet is about one company.
 
 Return ONLY minified JSON:
 {"posts":[{"investor":"<slug>","text":"...","symbol":"TICKER or empty","replyTo":<index of the tweet being replied to in this array, or -1>}]}`

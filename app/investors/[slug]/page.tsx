@@ -2,7 +2,7 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { notFound } from "next/navigation"
 import { ArrowUpRight, ArrowDownRight, Check } from "lucide-react"
-import { INVESTORS, getInvestor } from "@/lib/investors"
+import { INVESTORS, getInvestor, INVESTOR_STARTING_BALANCE } from "@/lib/investors"
 import { getStocks } from "@/lib/market"
 import { getInvestorPosts } from "@/lib/investor-feed"
 import { FeedSidebar } from "@/components/feed-sidebar"
@@ -47,7 +47,14 @@ export default async function InvestorPage({ params }: PageProps) {
     getStocks(inv.holdings.map((h) => ({ symbol: h.symbol, name: h.symbol }))),
     getInvestorPosts(Date.now()),
   ])
-  const thesisBy = new Map(inv.holdings.map((h) => [h.symbol, h.thesis]))
+  const holdingBy = new Map(inv.holdings.map((h) => [h.symbol, h]))
+  const priceBy = new Map(holdings.map((s) => [s.symbol, s.price]))
+  const invested = inv.holdings.reduce((sum, h) => sum + h.shares * (priceBy.get(h.symbol) ?? 0), 0)
+  const totalValue = inv.cash + invested
+  const totalReturn = totalValue - INVESTOR_STARTING_BALANCE
+  const returnPct = (totalReturn / INVESTOR_STARTING_BALANCE) * 100
+  const ret = totalReturn >= 0
+  const eur = (n: number) => "€" + Math.round(n).toLocaleString("en-US")
   const myPosts = posts.filter((p) => p.investor === slug && !p.replyTo).slice(0, 4)
   const fmtDate = (daysAgo: number) =>
     new Date(Date.now() - daysAgo * 86400000).toLocaleDateString("en-US", { month: "short", day: "numeric" })
@@ -94,21 +101,46 @@ export default async function InvestorPage({ params }: PageProps) {
           {/* Portfolio */}
           <div className="mt-8 px-5">
             <h2 className="mb-3 text-sm font-bold uppercase tracking-[0.1em] text-muted-foreground">Portfolio</h2>
+
+            {/* €1,000,000 account summary */}
+            <div className="mb-3 rounded-2xl border border-border bg-card p-5">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">Total value</p>
+                  <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums text-white">{eur(totalValue)}</p>
+                </div>
+                <span className={`flex items-center gap-1 text-sm font-semibold tabular-nums ${ret ? "text-success" : "text-danger"}`}>
+                  {ret ? <ArrowUpRight size={16} /> : <ArrowDownRight size={16} />}
+                  {ret ? "+" : ""}{eur(totalReturn)} ({ret ? "+" : ""}{returnPct.toFixed(2)}%)
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Started with €1,000,000 like every investor · {eur(invested)} invested · {eur(inv.cash)} cash
+              </p>
+            </div>
+
             <div className="overflow-hidden rounded-2xl border border-border">
               {holdings.map((s, i) => {
                 const up = (s.changePercent ?? 0) >= 0
+                const h = holdingBy.get(s.symbol)
+                const value = h && s.price != null ? h.shares * s.price : null
                 return (
                   <Link key={s.symbol} href={`/stocks/${s.symbol}`} className={`block px-4 py-3 transition-colors hover:bg-white/[0.03] ${i < holdings.length - 1 ? "border-b border-border" : ""}`}>
                     <div className="flex items-center gap-3">
                       <CompanyLogo symbol={s.symbol} size={32} />
-                      <span className="flex-1 text-sm font-semibold text-foreground">{s.symbol}</span>
-                      <span className="text-sm tabular-nums text-muted-foreground">{s.price != null ? `$${s.price.toFixed(2)}` : "—"}</span>
-                      <span className={`flex w-16 items-center justify-end gap-0.5 text-sm font-semibold tabular-nums ${up ? "text-success" : "text-danger"}`}>
-                        {s.changePercent != null && (up ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />)}
-                        {s.changePercent != null ? `${up ? "+" : ""}${s.changePercent.toFixed(1)}%` : "—"}
-                      </span>
+                      <div className="flex-1">
+                        <p className="text-sm font-semibold text-foreground">{s.symbol}</p>
+                        <p className="text-xs text-muted-foreground">{h?.shares.toLocaleString("en-US")} shares</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-semibold tabular-nums text-foreground">{value != null ? eur(value) : "—"}</p>
+                        <p className={`flex items-center justify-end gap-0.5 text-xs font-semibold tabular-nums ${up ? "text-success" : "text-danger"}`}>
+                          {s.changePercent != null && (up ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />)}
+                          {s.changePercent != null ? `${up ? "+" : ""}${s.changePercent.toFixed(1)}%` : "—"}
+                        </p>
+                      </div>
                     </div>
-                    <p className="mt-1.5 pl-[44px] text-xs leading-relaxed text-muted-foreground">{thesisBy.get(s.symbol)}</p>
+                    <p className="mt-1.5 pl-[44px] text-xs leading-relaxed text-muted-foreground">{h?.thesis}</p>
                   </Link>
                 )
               })}
