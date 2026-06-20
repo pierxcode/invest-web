@@ -105,5 +105,5 @@ Return ONLY minified JSON:
 // the raw millisecond timestamp — so it actually hits.
 export const getInvestorPosts = (now: number) => {
   const dayBucket = Math.floor(now / 86_400_000)
-  return unstable_cache(() => generate(now), ["investor-feed-v1", String(dayBucket)], { revalidate: 43200, tags: ["investor-feed"] })()
+  return unstable_cache(() => generate(now), ["investor-feed-v2", String(dayBucket)], { revalidate: 43200, tags: ["investor-feed"] })()
 }
