@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { COMPANIES } from "@/lib/companies"
+import { getLiveCaps } from "@/lib/market-caps"
 import { SiteNav } from "@/components/site-nav"
 import { CompanyLogo } from "@/components/company-logo"
 
@@ -17,12 +18,17 @@ export const metadata: Metadata = {
 }
 
 function fmtCap(b: number) {
-  return b >= 1000 ? "$" + (b / 1000).toFixed(2) + "T" : "$" + b + "B"
+  if (b >= 1000) return "$" + (b / 1000).toFixed(2) + "T"
+  if (b >= 10) return "$" + Math.round(b) + "B"
+  return "$" + b.toFixed(1) + "B"
 }
 
-export default function CompaniesPage() {
-  const ranked = [...COMPANIES].sort((a, b) => b.cap - a.cap)
+export default async function CompaniesPage() {
+  // Live caps (cached daily), falling back to the curated seed value per symbol.
+  const liveCaps = await getLiveCaps(COMPANIES.map((c) => c.symbol))
+  const ranked = COMPANIES.map((c) => ({ ...c, cap: liveCaps[c.symbol] ?? c.cap })).sort((a, b) => b.cap - a.cap)
   const total = ranked.reduce((s, c) => s + c.cap, 0)
+  const asOf = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -49,6 +55,7 @@ export default function CompaniesPage() {
               The world&apos;s biggest public companies, ranked by market capitalization. Tap any company to see its live
               chart and practice trading it with €1,000,000 in virtual cash.
             </p>
+            <p className="mt-3 text-xs text-muted-foreground/70">Updated daily · as of {asOf}</p>
           </header>
 
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
@@ -79,8 +86,8 @@ export default function CompaniesPage() {
           </div>
 
           <p className="mt-4 text-center text-xs text-muted-foreground/60">
-            Combined value of the top {ranked.length}: ~{fmtCap(total)}. Market caps are approximate and updated
-            periodically; live prices are on each stock page.
+            Combined value of the top {ranked.length}: ~{fmtCap(total)}. Market caps are sourced live and refreshed
+            daily; live prices are on each stock page.
           </p>
         </div>
       </main>

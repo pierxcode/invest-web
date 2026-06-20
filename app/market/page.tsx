@@ -17,9 +17,12 @@ import { MarketReport } from "@/components/market-report"
 import { WatchlistStrip } from "@/components/watchlist-strip"
 import { CompanyLogo } from "@/components/company-logo"
 import { COMPANIES } from "@/lib/companies"
+import { getLiveCaps } from "@/lib/market-caps"
 
 function fmtCap(b: number) {
-  return b >= 1000 ? "$" + (b / 1000).toFixed(2) + "T" : "$" + b + "B"
+  if (b >= 1000) return "$" + (b / 1000).toFixed(2) + "T"
+  if (b >= 10) return "$" + Math.round(b) + "B"
+  return "$" + b.toFixed(1) + "B"
 }
 
 export const revalidate = 120
@@ -61,14 +64,18 @@ export default async function MarketPage({ searchParams }: Props) {
   const { region: rp } = await searchParams
   const region: Region = rp === "eu" ? "eu" : "us"
 
-  const [stocks, movers, world, etfs, industryStocks] = await Promise.all([
+  const [stocks, movers, world, etfs, industryStocks, liveCaps] = await Promise.all([
     getPopular(region),
     getMovers(region),
     getWorldMarkets(region),
     getTopETFs(),
     getStocks(INDUSTRIES.map((i) => ({ symbol: i.proxy, name: i.name }))),
+    getLiveCaps(COMPANIES.map((c) => c.symbol)),
   ])
   const sentiment = sentimentFrom(stocks)
+  const topCompanies = COMPANIES.map((c) => ({ ...c, cap: liveCaps[c.symbol] ?? c.cap }))
+    .sort((a, b) => b.cap - a.cap)
+    .slice(0, 8)
   const changeBySymbol = Object.fromEntries(industryStocks.map((s) => [s.symbol, s.changePercent]))
   const industryChanges = Object.fromEntries(INDUSTRIES.map((i) => [i.slug, changeBySymbol[i.proxy] ?? null]))
 
@@ -163,7 +170,7 @@ export default async function MarketPage({ searchParams }: Props) {
             </Link>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
-            {[...COMPANIES].sort((a, b) => b.cap - a.cap).slice(0, 8).map((c, i) => (
+            {topCompanies.map((c, i) => (
               <Link key={c.symbol} href={`/stocks/${c.symbol}`} className="flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 transition-colors hover:border-zinc-700">
                 <span className="w-4 text-right font-mono text-xs text-muted-foreground">{i + 1}</span>
                 <CompanyLogo symbol={c.symbol} size={32} />
