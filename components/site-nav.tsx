@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home } from "lucide-react"
+import { Home, Newspaper } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { usePortfolio } from "@/lib/store/portfolio"
 import { useAvatar } from "@/lib/store/avatar"
@@ -22,6 +22,7 @@ import {
 const APP_STORE = "https://apps.apple.com/us/app/invest-stock-simulator/id6761500263"
 
 const NAV = [
+  { href: "/feed", label: "Feed", Icon: Newspaper },
   { href: "/portfolio", label: "Portfolio", Icon: IconPortfolio },
   { href: "/market", label: "Markets", Icon: IconMarkets },
   { href: "/news", label: "News", Icon: IconNews },

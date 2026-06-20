@@ -13,6 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const staticPages: [string, number][] = [
     ["", 1],
     ["/market", 0.9],
+    ["/feed", 0.85],
     ["/companies", 0.8],
     ["/leaderboard", 0.7],
     ["/learn", 0.8],
