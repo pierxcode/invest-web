@@ -457,6 +457,21 @@ export default async function StockPage({ params }: PageProps) {
               {/* Invest Buy/Hold/Sell signal */}
               <RatingCard rating={rating} symbol={symbol} />
 
+              {/* Price forecast link */}
+              <Link
+                href={`/stocks/${symbol}/forecast`}
+                className="flex items-center gap-3 rounded-2xl border border-border bg-card p-5 transition-colors hover:border-zinc-700"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/[0.06] text-foreground">
+                  <BarChart3 size={18} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-foreground">{symbol} price forecast &amp; prediction</p>
+                  <p className="text-xs text-muted-foreground">12-month bear / base / bull targets for {symbol}.</p>
+                </div>
+                <ChevronRight size={16} className="shrink-0 text-muted-foreground" />
+              </Link>
+
               {/* AI overview + sentiment, upcoming events, timeline */}
               <StockInsight symbol={symbol} />
 

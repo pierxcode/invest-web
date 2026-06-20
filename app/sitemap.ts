@@ -28,6 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }
   for (const c of COMPANIES) {
     out.push({ url: `${BASE}/stocks/${c.symbol}`, lastModified: now, changeFrequency: "daily", priority: 0.9 })
+    out.push({ url: `${BASE}/stocks/${c.symbol}/forecast`, lastModified: now, changeFrequency: "daily", priority: 0.8 })
   }
   for (const c of COMPARISONS) {
     out.push({ url: `${BASE}/compare/${compareSlug(c.a, c.b)}`, lastModified: now, changeFrequency: "weekly", priority: 0.7 })
