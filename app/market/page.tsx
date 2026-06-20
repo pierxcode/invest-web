@@ -64,16 +64,20 @@ export default async function MarketPage({ searchParams }: Props) {
   const { region: rp } = await searchParams
   const region: Region = rp === "eu" ? "eu" : "us"
 
+  // Only the largest handful can appear in the strip, so resolve live caps for
+  // the top seed candidates rather than the whole 500-name universe.
+  const capCandidates = [...COMPANIES].sort((a, b) => b.cap - a.cap).slice(0, 14)
   const [stocks, movers, world, etfs, industryStocks, liveCaps] = await Promise.all([
     getPopular(region),
     getMovers(region),
     getWorldMarkets(region),
     getTopETFs(),
     getStocks(INDUSTRIES.map((i) => ({ symbol: i.proxy, name: i.name }))),
-    getLiveCaps(COMPANIES.map((c) => c.symbol)),
+    getLiveCaps(capCandidates.map((c) => c.symbol)),
   ])
   const sentiment = sentimentFrom(stocks)
-  const topCompanies = COMPANIES.map((c) => ({ ...c, cap: liveCaps[c.symbol] ?? c.cap }))
+  const topCompanies = capCandidates
+    .map((c) => ({ ...c, cap: liveCaps[c.symbol] ?? c.cap }))
     .sort((a, b) => b.cap - a.cap)
     .slice(0, 8)
   const changeBySymbol = Object.fromEntries(industryStocks.map((s) => [s.symbol, s.changePercent]))

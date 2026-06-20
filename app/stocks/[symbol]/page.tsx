@@ -14,9 +14,14 @@ import { COMPANIES } from '@/lib/companies'
 import { COMPARISONS, compareSlug } from '@/lib/comparisons'
 import { RatingCard } from './RatingCard'
 
-// Pre-render the top-100 companies; any other ticker renders on demand (ISR).
+// Pre-render the largest ~120 companies at build; every other ticker (the long
+// tail of the 500 + anything searched) renders on demand and is then cached
+// (ISR). Keeps the build fast and avoids hammering the data API at build time.
 export function generateStaticParams() {
-  return COMPANIES.map((c) => ({ symbol: c.symbol }))
+  return [...COMPANIES]
+    .sort((a, b) => b.cap - a.cap)
+    .slice(0, 120)
+    .map((c) => ({ symbol: c.symbol }))
 }
 import StockChart from './StockChart'
 import BuyPanel from './BuyPanel'

@@ -19,9 +19,16 @@ async function capFor(symbol: string): Promise<number | null> {
   }
 }
 
-export async function getLiveCaps(symbols: string[]): Promise<Record<string, number>> {
-  const entries = await Promise.all(symbols.map(async (s) => [s, await capFor(s)] as const))
+// Concurrency-limited so a 500-symbol ranking page doesn't fire 500 requests at
+// once (the daily fetch cache means this only actually hits Polygon once a day).
+export async function getLiveCaps(symbols: string[], concurrency = 24): Promise<Record<string, number>> {
   const out: Record<string, number> = {}
-  for (const [s, c] of entries) if (c != null) out[s] = c
+  for (let i = 0; i < symbols.length; i += concurrency) {
+    const batch = symbols.slice(i, i + concurrency)
+    const caps = await Promise.all(batch.map(capFor))
+    batch.forEach((s, j) => {
+      if (caps[j] != null) out[s] = caps[j] as number
+    })
+  }
   return out
 }
