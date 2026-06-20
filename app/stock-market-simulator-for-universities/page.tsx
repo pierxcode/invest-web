@@ -287,6 +287,61 @@ export default function UniversitiesGuide() {
             </div>
           </div>
 
+          {/* Plans */}
+          <div className="mt-16">
+            <h2 className="scroll-mt-24 border-t border-border pt-10 text-2xl font-semibold tracking-tight text-white">Plans for educators</h2>
+            <p className="mt-2 text-muted-foreground">Start free for a single class, or license Invest for your whole institution.</p>
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              {/* Classroom — Free */}
+              <div className="flex flex-col rounded-2xl border border-border bg-card p-6">
+                <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Classroom</p>
+                <p className="mt-2 text-3xl font-bold tracking-tight text-white">Free</p>
+                <p className="mt-1 text-sm text-muted-foreground">For a single class or league.</p>
+                <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+                  {[
+                    "€1,000,000 virtual cash per student",
+                    "Real stocks at live market prices",
+                    "One private league with a live leaderboard",
+                    "30 free lessons and quizzes",
+                    "No credit card, set up in minutes",
+                  ].map((t) => (
+                    <li key={t} className="flex gap-2.5">
+                      <Check size={16} className="mt-0.5 shrink-0 text-success" /> {t}
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/onboarding" className="mt-6 block"><Button className="w-full">Get started free</Button></Link>
+              </div>
+
+              {/* University — €1,999 / year */}
+              <div className="flex flex-col rounded-2xl border border-white/20 bg-card p-6 ring-1 ring-white/10">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold uppercase tracking-wide text-foreground">University</p>
+                  <span className="rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white">Whole institution</span>
+                </div>
+                <p className="mt-2 text-3xl font-bold tracking-tight text-white">
+                  €1,999<span className="text-base font-medium text-muted-foreground">/year</span>
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">Up to 1,000 students across your university.</p>
+                <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
+                  {[
+                    "Everything in Classroom, for up to 1,000 students",
+                    "Unlimited leagues for multiple courses & cohorts",
+                    "Instructor dashboard to track participation",
+                    "Priority support and onboarding help",
+                    "Invoicing and a single annual bill",
+                  ].map((t) => (
+                    <li key={t} className="flex gap-2.5">
+                      <Check size={16} className="mt-0.5 shrink-0 text-success" /> {t}
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/support" className="mt-6 block"><Button className="w-full">Talk to us</Button></Link>
+              </div>
+            </div>
+            <p className="mt-3 text-center text-xs text-muted-foreground/70">More than 1,000 students? Get in touch for institution-wide pricing.</p>
+          </div>
+
           {/* CTA */}
           <div className="mt-12 rounded-2xl border border-border bg-card p-8 text-center">
             <h2 className="text-2xl font-semibold tracking-tight text-white">Start a free class league</h2>

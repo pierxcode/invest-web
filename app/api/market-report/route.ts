@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server"
+import { unstable_cache } from "next/cache"
 import { getMovers } from "@/lib/market"
 
 // AI "Today's Market Report" — short cards grounded in the day's movers.
+// The expensive Claude generation is wrapped in unstable_cache so the report is
+// produced at most a few times a day per region and REUSED across every market
+// page load. (Reading the query string makes the route itself dynamic, so the
+// data cache — not route revalidate — is what actually dedupes the LLM calls.)
 
-export const revalidate = 3600
 const CLAUDE_KEY = process.env.CLAUDE_API_KEY ?? ""
 
 interface Card {
@@ -17,13 +21,12 @@ const FALLBACK: Card[] = [
   { title: "Markets in focus", body: "Investors are weighing earnings and macro data as the session unfolds.", tone: "neutral" },
 ]
 
-export async function GET(req: Request) {
-  const region = new URL(req.url).searchParams.get("region") === "eu" ? "eu" : "us"
+async function generate(region: "us" | "eu"): Promise<Card[]> {
   const movers = await getMovers(region)
   const gainers = movers.gainers.map((m) => `${m.symbol} ${m.changePercent != null ? m.changePercent.toFixed(1) + "%" : ""}`).join(", ")
   const losers = movers.losers.map((m) => `${m.symbol} ${m.changePercent != null ? m.changePercent.toFixed(1) + "%" : ""}`).join(", ")
 
-  if (!CLAUDE_KEY) return NextResponse.json({ cards: FALLBACK })
+  if (!CLAUDE_KEY) return FALLBACK
 
   const prompt = `You are writing "Today's Market Report" for a stock simulator used by COMPLETE BEGINNERS. Based on today's movers, write 3-4 short report cards.
 
@@ -46,9 +49,18 @@ Return ONLY minified JSON: {"cards":[{"title":"","body":"","tone":"","ticker":""
     const data = await res.json()
     const text: string = (data.content ?? []).find((b: { type?: string }) => b.type === "text")?.text ?? ""
     const parsed = JSON.parse(text.replace(/```json|```/g, "").trim()) as { cards?: Card[] }
-    const cards = Array.isArray(parsed.cards) ? parsed.cards.slice(0, 4) : FALLBACK
-    return NextResponse.json({ cards })
+    return Array.isArray(parsed.cards) && parsed.cards.length ? parsed.cards.slice(0, 4) : FALLBACK
   } catch {
-    return NextResponse.json({ cards: FALLBACK })
+    return FALLBACK
   }
+}
+
+// Generated once, then reused for ~6h per region (refreshes a few times a day).
+const cachedReport = (region: "us" | "eu") =>
+  unstable_cache(() => generate(region), ["market-report", region], { revalidate: 21600, tags: ["market-report"] })()
+
+export async function GET(req: Request) {
+  const region = new URL(req.url).searchParams.get("region") === "eu" ? "eu" : "us"
+  const cards = await cachedReport(region)
+  return NextResponse.json({ cards })
 }

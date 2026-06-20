@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { Home } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { usePortfolio } from "@/lib/store/portfolio"
 import { useAvatar } from "@/lib/store/avatar"
@@ -34,12 +35,16 @@ export function SiteNav() {
   const { hydrated, isOnboarded, account } = usePortfolio()
   const { avatar } = useAvatar()
 
+  // Logged-in users get a personal Home (dashboard) as their landing surface.
+  const loggedIn = hydrated && isOnboarded
+  const nav = loggedIn ? [{ href: "/home", label: "Home", Icon: Home }, ...NAV] : NAV
+
   return (
     <header className="sticky top-0 z-30 border-b border-border bg-black/70 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center px-6">
         {/* Left — logo + live count */}
         <div className="flex flex-1 items-center gap-4">
-          <Link href="/" className="flex items-center gap-2">
+          <Link href={loggedIn ? "/home" : "/"} className="flex items-center gap-2">
             <InvestLogo size={20} className="text-foreground" />
             <span className="hidden text-sm font-semibold text-foreground sm:inline">Invest</span>
           </Link>
@@ -48,7 +53,7 @@ export function SiteNav() {
 
         {/* Center — nav links */}
         <nav className="flex items-center gap-0.5 text-sm sm:gap-1">
-          {NAV.map(({ href, label, Icon }) => {
+          {nav.map(({ href, label, Icon }) => {
             const active = pathname === href || pathname.startsWith(href + "/")
             return (
               <Link
