@@ -59,7 +59,7 @@ export default async function CompaniesPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <SiteNav />
       <main className="min-h-screen bg-background text-foreground antialiased">
-        <div className="mx-auto max-w-4xl px-6 pb-24 pt-12">
+        <div className="mx-auto max-w-5xl px-6 pb-24 pt-12">
           <header className="mb-8">
             <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">The Market</p>
             <h1 className="text-4xl font-semibold tracking-tight text-white">Largest companies by market cap</h1>
@@ -71,7 +71,7 @@ export default async function CompaniesPage() {
           </header>
 
           <div className="overflow-hidden rounded-2xl border border-border bg-card">
-            <div className="hidden grid-cols-[36px_1.4fr_104px_76px_76px_116px_108px] items-center gap-3 border-b border-border px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
+            <div className="hidden grid-cols-[36px_1.3fr_96px_68px_68px_108px_92px_92px] items-center gap-3 border-b border-border px-5 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground lg:grid">
               <span>#</span>
               <span>Company</span>
               <span className="text-right">Price</span>
@@ -79,6 +79,7 @@ export default async function CompaniesPage() {
               <span className="text-right">7d</span>
               <span className="text-right">Market cap</span>
               <span className="text-right">Last 7d</span>
+              <span className="text-right">Last 1y</span>
             </div>
             {ranked.map((c, i) => {
               const st = stats[c.symbol]
@@ -86,7 +87,7 @@ export default async function CompaniesPage() {
                 <Link
                   key={c.symbol}
                   href={`/stocks/${c.symbol}`}
-                  className={`grid grid-cols-[24px_1fr_auto] items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03] lg:grid-cols-[36px_1.4fr_104px_76px_76px_116px_108px] ${i < ranked.length - 1 ? "border-b border-border" : ""}`}
+                  className={`grid grid-cols-[24px_1fr_auto] items-center gap-3 px-5 py-3 transition-colors hover:bg-white/[0.03] lg:grid-cols-[36px_1.3fr_96px_68px_68px_108px_92px_92px] ${i < ranked.length - 1 ? "border-b border-border" : ""}`}
                 >
                   <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
                   <div className="flex min-w-0 items-center gap-3">
@@ -102,7 +103,12 @@ export default async function CompaniesPage() {
                   <span className="text-right text-sm font-semibold tabular-nums text-foreground">{fmtCap(c.cap)}</span>
                   <span className="ml-auto hidden lg:block">
                     {st && st.spark.length > 1 ? (
-                      <Sparkline points={st.spark} up={(st.ch7d ?? 0) >= 0} width={100} height={32} />
+                      <Sparkline points={st.spark} up={(st.ch7d ?? 0) >= 0} width={84} height={32} />
+                    ) : null}
+                  </span>
+                  <span className="ml-auto hidden lg:block">
+                    {st && st.spark1y.length > 1 ? (
+                      <Sparkline points={st.spark1y} up={(st.ch1y ?? 0) >= 0} width={84} height={32} />
                     ) : null}
                   </span>
                 </Link>
