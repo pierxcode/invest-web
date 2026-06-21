@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowUpRight, ArrowDownRight, ExternalLink } from "lucide-react"
+import { ArrowUpRight, ArrowDownRight, ExternalLink, Heart } from "lucide-react"
 import { CompanyLogo } from "@/components/company-logo"
 import { InvestorAvatar } from "@/components/investor-avatar"
-import { getInvestor } from "@/lib/investors"
+import { getInvestor, type Investor } from "@/lib/investors"
 import type { FeedPost } from "@/lib/timeline"
-import type { InvestorPost } from "@/lib/investor-feed"
+import type { InvestorPost, NewsComment } from "@/lib/investor-feed"
 import type { FeedItem } from "@/lib/feed-item"
 
 const RANGES = [
@@ -29,41 +29,93 @@ const toneText = (t: FeedPost["tone"]) => (t === "up" ? "text-success" : t === "
 const toneChip = (t: FeedPost["tone"]) =>
   t === "up" ? "bg-success/15 text-success" : t === "down" ? "bg-danger/15 text-danger" : "bg-white/10 text-muted-foreground"
 
-/** A market-news / price-move post. Tapping the card body goes to the company. */
-function NewsCard({ p }: { p: FeedPost }) {
+function LikeRow({ likers }: { likers: string[] }) {
+  const invs = likers.map(getInvestor).filter(Boolean) as Investor[]
+  if (!invs.length) return null
   return (
-    <article className="flex gap-3 border-b border-border px-4 py-4 transition-colors hover:bg-white/[0.015]">
-      <Link href={`/stocks/${p.symbol}`} className="shrink-0">
-        <CompanyLogo symbol={p.symbol} size={44} />
-      </Link>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-1.5 text-sm">
-          <Link href={`/stocks/${p.symbol}`} className="font-bold text-foreground hover:underline">{p.name}</Link>
-          <span className="text-muted-foreground">@{p.symbol}</span>
-          <span className="text-muted-foreground">· {ago(p.ts)}</span>
-          <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${toneChip(p.tone)}`}>{p.category}</span>
-          {p.movePct != null && (
-            <span className={`flex items-center gap-0.5 text-xs font-bold tabular-nums ${toneText(p.tone)}`}>
-              {p.movePct >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
-              {p.movePct >= 0 ? "+" : ""}{p.movePct.toFixed(1)}%
-            </span>
-          )}
-        </div>
-        <Link href={`/stocks/${p.symbol}`} className="mt-1 block text-[15px] leading-relaxed text-foreground/90">{p.text}</Link>
-        <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
-          <Link href={`/stocks/${p.symbol}`} className="font-medium transition-colors hover:text-foreground">View {p.symbol} →</Link>
-          {p.sourceUrl && (
-            <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 transition-colors hover:text-foreground">
-              Source <ExternalLink size={11} />
-            </a>
-          )}
+    <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
+      <Heart size={13} className="fill-danger text-danger" />
+      <span className="tabular-nums">{invs.length}</span>
+      <div className="flex -space-x-1.5">
+        {invs.slice(0, 3).map((i) => (
+          <InvestorAvatar key={i.slug} investor={i} size={16} />
+        ))}
+      </div>
+      <span className="hidden truncate sm:inline">
+        liked by {invs.slice(0, 2).map((i) => `@${i.handle}`).join(", ")}
+        {invs.length > 2 ? ` +${invs.length - 2}` : ""}
+      </span>
+    </div>
+  )
+}
+
+function CommentThread({ comments }: { comments: NewsComment[] }) {
+  if (!comments.length) return null
+  const byId = new Map(comments.map((c) => [c.id, c]))
+  return (
+    <div className="mt-3 space-y-3 border-l border-border pl-3 sm:ml-6">
+      {comments.map((c) => {
+        const inv = getInvestor(c.investor)
+        if (!inv) return null
+        const parent = c.replyTo ? getInvestor(byId.get(c.replyTo)?.investor ?? "") : null
+        return (
+          <div key={c.id} className="flex gap-2.5">
+            <Link href={`/investors/${inv.slug}`} className="shrink-0">
+              <InvestorAvatar investor={inv} size={28} />
+            </Link>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-1.5 text-sm">
+                <Link href={`/investors/${inv.slug}`} className="font-semibold text-foreground hover:underline">{inv.name}</Link>
+                <span className="text-muted-foreground">@{inv.handle}</span>
+                <span className="text-muted-foreground">· {ago(c.ts)}</span>
+              </div>
+              {parent && <p className="text-xs text-muted-foreground">replying to @{parent.handle}</p>}
+              <p className="text-sm leading-relaxed text-foreground/90">{c.text}</p>
+            </div>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function NewsCard({ p, likers, comments }: { p: FeedPost; likers: string[]; comments: NewsComment[] }) {
+  return (
+    <article className="border-b border-border px-4 py-4 transition-colors hover:bg-white/[0.015]">
+      <div className="flex gap-3">
+        <Link href={`/stocks/${p.symbol}`} className="shrink-0">
+          <CompanyLogo symbol={p.symbol} size={44} />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-1.5 text-sm">
+            <Link href={`/stocks/${p.symbol}`} className="font-bold text-foreground hover:underline">{p.name}</Link>
+            <span className="text-muted-foreground">@{p.symbol}</span>
+            <span className="text-muted-foreground">· {ago(p.ts)}</span>
+            <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${toneChip(p.tone)}`}>{p.category}</span>
+            {p.movePct != null && (
+              <span className={`flex items-center gap-0.5 text-xs font-bold tabular-nums ${toneText(p.tone)}`}>
+                {p.movePct >= 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />}
+                {p.movePct >= 0 ? "+" : ""}{p.movePct.toFixed(1)}%
+              </span>
+            )}
+          </div>
+          <Link href={`/stocks/${p.symbol}`} className="mt-1 block text-[15px] leading-relaxed text-foreground/90">{p.text}</Link>
+          <div className="mt-2 flex items-center gap-4 text-xs text-muted-foreground">
+            <Link href={`/stocks/${p.symbol}`} className="font-medium transition-colors hover:text-foreground">View {p.symbol} →</Link>
+            {p.sourceUrl && (
+              <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 transition-colors hover:text-foreground">
+                Source <ExternalLink size={11} />
+              </a>
+            )}
+          </div>
+          <LikeRow likers={likers} />
         </div>
       </div>
+      <CommentThread comments={comments} />
     </article>
   )
 }
 
-/** Renders the body of an investor tweet (name/handle/time + text + $ticker). */
 function InvestorBody({ p, small }: { p: InvestorPost; small?: boolean }) {
   const inv = getInvestor(p.investor)
   if (!inv) return null
@@ -85,8 +137,7 @@ function InvestorBody({ p, small }: { p: InvestorPost; small?: boolean }) {
   )
 }
 
-/** An investor's root tweet with its replies threaded underneath. */
-function InvestorCard({ post, replies }: { post: InvestorPost; replies: InvestorPost[] }) {
+function InvestorCard({ post, replies, likers }: { post: InvestorPost; replies: InvestorPost[]; likers: string[] }) {
   const inv = getInvestor(post.investor)
   if (!inv) return null
   return (
@@ -95,7 +146,10 @@ function InvestorCard({ post, replies }: { post: InvestorPost; replies: Investor
         <Link href={`/investors/${inv.slug}`} className="shrink-0">
           <InvestorAvatar investor={inv} size={44} />
         </Link>
-        <InvestorBody p={post} />
+        <div className="min-w-0 flex-1">
+          <InvestorBody p={post} />
+          <LikeRow likers={likers} />
+        </div>
       </div>
 
       {replies.length > 0 && (
@@ -135,7 +189,7 @@ export function FeedTimeline({ items }: { items: FeedItem[] }) {
     <div>
       <div className="sticky top-0 z-10 border-b border-border bg-black/70 px-4 pt-3 backdrop-blur">
         <h1 className="text-xl font-bold text-white">Market feed</h1>
-        <p className="mb-3 text-xs text-muted-foreground">Events from the most popular companies — and three AI investors sharing their trades.</p>
+        <p className="mb-3 text-xs text-muted-foreground">Events from the most popular companies — and three AI investors trading, posting and debating.</p>
         <div className="flex gap-1">
           {RANGES.map((r) => (
             <button
@@ -156,9 +210,9 @@ export function FeedTimeline({ items }: { items: FeedItem[] }) {
       ) : (
         visible.map((it) =>
           it.kind === "news" ? (
-            <NewsCard key={it.post.id} p={it.post} />
+            <NewsCard key={it.post.id} p={it.post} likers={it.likers} comments={it.comments} />
           ) : (
-            <InvestorCard key={it.post.id} post={it.post} replies={it.replies} />
+            <InvestorCard key={it.post.id} post={it.post} replies={it.replies} likers={it.likers} />
           )
         )
       )}

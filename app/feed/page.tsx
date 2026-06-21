@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { getTimeline } from "@/lib/timeline"
-import { getInvestorPosts, type InvestorPost } from "@/lib/investor-feed"
+import { getInvestorEngagement, likersForNews, likersForTweet, type InvestorPost, type NewsComment } from "@/lib/investor-feed"
 import { INVESTORS } from "@/lib/investors"
 import type { FeedItem } from "@/lib/feed-item"
 import { FeedSidebar } from "@/components/feed-sidebar"
@@ -21,13 +21,17 @@ export const metadata: Metadata = {
 }
 
 export default async function FeedPage() {
-  const [news, investorPosts] = await Promise.all([getTimeline(), getInvestorPosts(Date.now())])
+  const news = await getTimeline()
+  const { tweets, comments } = await getInvestorEngagement(
+    news.map((p) => ({ id: p.id, symbol: p.symbol, text: p.text })),
+    Date.now()
+  )
 
-  // Thread investor posts: group replies under their root tweet.
-  const byId = new Map(investorPosts.map((p) => [p.id, p]))
+  // Thread investor tweets: group replies under their root tweet.
+  const byId = new Map(tweets.map((p) => [p.id, p]))
   const repliesByRoot = new Map<string, InvestorPost[]>()
   const roots: InvestorPost[] = []
-  for (const p of investorPosts) {
+  for (const p of tweets) {
     if (!p.replyTo) {
       roots.push(p)
       continue
@@ -40,9 +44,20 @@ export default async function FeedPage() {
     repliesByRoot.set(cur.id, arr)
   }
 
+  // Group investor comments under the news post they're on.
+  const commentsByPost = new Map<string, NewsComment[]>()
+  for (const c of comments) {
+    const arr = commentsByPost.get(c.postId) ?? []
+    arr.push(c)
+    commentsByPost.set(c.postId, arr)
+  }
+
   const items: FeedItem[] = [
-    ...roots.map((r) => ({ kind: "investor" as const, ts: r.ts, post: r, replies: (repliesByRoot.get(r.id) ?? []).sort((a, b) => a.ts - b.ts) })),
-    ...news.map((p) => ({ kind: "news" as const, ts: p.ts, post: p })),
+    ...roots.map((r) => ({ kind: "investor" as const, ts: r.ts, post: r, replies: (repliesByRoot.get(r.id) ?? []).sort((a, b) => a.ts - b.ts), likers: likersForTweet(r.investor) })),
+    ...news.map((p) => {
+      const cmts = (commentsByPost.get(p.id) ?? []).sort((a, b) => a.ts - b.ts)
+      return { kind: "news" as const, ts: p.ts, post: p, comments: cmts, likers: likersForNews(p.symbol, cmts.map((c) => c.investor)) }
+    }),
   ].sort((a, b) => b.ts - a.ts)
 
   // Right-rail "in the news": first unique tickers in the news stream.

@@ -4,7 +4,8 @@ import { notFound } from "next/navigation"
 import { ArrowUpRight, ArrowDownRight, Check } from "lucide-react"
 import { INVESTORS, getInvestor, INVESTOR_STARTING_BALANCE } from "@/lib/investors"
 import { getStocks } from "@/lib/market"
-import { getInvestorPosts } from "@/lib/investor-feed"
+import { getTimeline } from "@/lib/timeline"
+import { getInvestorEngagement } from "@/lib/investor-feed"
 import { FeedSidebar } from "@/components/feed-sidebar"
 import { InvestorAvatar } from "@/components/investor-avatar"
 import { CompanyLogo } from "@/components/company-logo"
@@ -43,10 +44,14 @@ export default async function InvestorPage({ params }: PageProps) {
   const inv = getInvestor(slug)
   if (!inv) notFound()
 
-  const [holdings, posts] = await Promise.all([
+  const [holdings, news] = await Promise.all([
     getStocks(inv.holdings.map((h) => ({ symbol: h.symbol, name: h.symbol }))),
-    getInvestorPosts(Date.now()),
+    getTimeline(),
   ])
+  const { tweets: posts } = await getInvestorEngagement(
+    news.map((p) => ({ id: p.id, symbol: p.symbol, text: p.text })),
+    Date.now()
+  )
   const holdingBy = new Map(inv.holdings.map((h) => [h.symbol, h]))
   const priceBy = new Map(holdings.map((s) => [s.symbol, s.price]))
   const invested = inv.holdings.reduce((sum, h) => sum + h.shares * (priceBy.get(h.symbol) ?? 0), 0)
