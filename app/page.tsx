@@ -250,9 +250,11 @@ export default async function HomePage({ searchParams }: Props) {
           </div>
         </Section>
 
-        <Section title="Headlines" sub="What's moving markets today.">
-          <NewsStrip items={news} />
-        </Section>
+        {news.length > 0 && (
+          <Section title="Headlines" sub="What's moving markets today.">
+            <NewsStrip items={news} />
+          </Section>
+        )}
       </div>
     </main>
   )
