@@ -21,7 +21,8 @@ import { StockSearch } from "@/components/stock-search"
 import { MarketStatus } from "@/components/market-status"
 import { SentimentGauge } from "@/components/sentiment-gauge"
 import { RegionToggle } from "@/components/region-toggle"
-import { IndustryTiles } from "@/components/industry-tiles"
+import { IndustryCards } from "@/components/industry-cards"
+import { Rail } from "@/components/rail"
 import { PopularGrid } from "@/components/popular-grid"
 import { StockCard } from "@/components/stock-card"
 import { IndexCard } from "@/components/index-card"
@@ -202,9 +203,13 @@ export default async function HomePage({ searchParams }: Props) {
 
         <WatchlistStrip />
 
-        <Section title="Browse by industry" sub="Explore the market by theme.">
-          <IndustryTiles changes={industryChanges} />
-        </Section>
+        <Rail
+          title="Browse by industry"
+          sub="Eighteen themes, each with the twelve companies that define it."
+          href="/market/sectors"
+        >
+          <IndustryCards changes={industryChanges} />
+        </Rail>
 
         <Section title="Today's movers" sub="Biggest gains and losses in the session.">
           <div className="grid gap-4 sm:grid-cols-2">
