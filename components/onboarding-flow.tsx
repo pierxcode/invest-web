@@ -111,13 +111,13 @@ function MillionMoment({ onDone }: { onDone: () => void }) {
       setBlown(true)
       return
     }
-    const ms = 1900
+    const ms = 3000
     const t0 = performance.now()
     let raf = 0
     const tick = (now: number) => {
       const p = Math.min(1, (now - t0) / ms)
       // Ease-in: creeps at first, then accelerates into the number.
-      setValue(Math.round(STARTING_BALANCE * Math.pow(p, 2.7)))
+      setValue(Math.round(STARTING_BALANCE * Math.pow(p, 3.8)))
       if (p < 1) raf = requestAnimationFrame(tick)
       else {
         setValue(STARTING_BALANCE)

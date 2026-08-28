@@ -29,7 +29,21 @@ export function Sparkline({
 
   const x = (t: number) => ((t - minT) / spanT) * width
   const y = (v: number) => height - ((v - minV) / spanV) * height
-  const d = points.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(2)} ${y(p.v).toFixed(2)}`).join(" ")
+  // Catmull-Rom → cubic Bézier, so the line curves through its points instead
+  // of hinging at every one of them.
+  const xy = points.map((p) => [x(p.t), y(p.v)] as const)
+  let d = `M${xy[0][0].toFixed(2)} ${xy[0][1].toFixed(2)}`
+  for (let i = 0; i < xy.length - 1; i++) {
+    const p0 = xy[i - 1] ?? xy[i]
+    const p1 = xy[i]
+    const p2 = xy[i + 1]
+    const p3 = xy[i + 2] ?? p2
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6
+    d += `C${c1x.toFixed(2)} ${c1y.toFixed(2)},${c2x.toFixed(2)} ${c2y.toFixed(2)},${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`
+  }
 
   const color = up === undefined ? "#ededed" : up ? "#2ed3a0" : "#ff4d4d"
 
