@@ -206,10 +206,13 @@ export default async function HomePage({ searchParams }: Props) {
 
         <Section title="Today's movers" sub="Biggest gains and losses in the session.">
           <div className="grid gap-4 sm:grid-cols-2">
-            <MoverList title="Top gainers" movers={movers.gainers} up />
-            <MoverList title="Top losers" movers={movers.losers} up={false} />
+            <MoverList title="Top gainers" movers={movers.gainers.slice(0, 5)} up />
+            <MoverList title="Top losers" movers={movers.losers.slice(0, 5)} up={false} />
           </div>
         </Section>
+
+        {/* The intelligence engine — what actually happened, in plain language. */}
+        <MarketReport region={region} />
 
         <Section title={`Markets around ${region === "eu" ? "Europe" : "the world"}`} sub="Major indices and commodities.">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -231,9 +234,6 @@ export default async function HomePage({ searchParams }: Props) {
         >
           <CapTiles tiles={topCompanies} />
         </Section>
-
-        {/* The intelligence engine — what actually happened, in plain language. */}
-        <MarketReport region={region} />
 
         <Section
           title={`Popular ${region === "eu" ? "in Europe" : "on Invest"}`}

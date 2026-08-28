@@ -33,17 +33,15 @@ export function CapTiles({ tiles }: { tiles: CapTile[] }) {
             href={`/stocks/${t.symbol}`}
             className="flex flex-col rounded-2xl border border-border bg-card p-4 transition-colors hover:border-zinc-700"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
-                <CompanyLogo symbol={t.symbol} size={28} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-foreground">{t.symbol}</p>
-                  <p className="truncate text-[11px] text-muted-foreground">{t.name}</p>
-                </div>
-              </div>
-              <span className="shrink-0 rounded-md border border-border px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
-                #{i + 1}
+            <div className="flex items-start gap-2.5">
+              <span className="shrink-0 font-mono text-lg font-bold leading-none tabular-nums text-muted-foreground">
+                {i + 1}
               </span>
+              <CompanyLogo symbol={t.symbol} size={28} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">{t.symbol}</p>
+                <p className="truncate text-[11px] text-muted-foreground">{t.name}</p>
+              </div>
             </div>
 
             <div className="mt-3">
