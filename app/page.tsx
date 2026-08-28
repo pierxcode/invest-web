@@ -31,6 +31,8 @@ import { CompanyLogo } from "@/components/company-logo"
 import { CapTiles } from "@/components/cap-tiles"
 import { SectorShortlists } from "@/components/sector-shortlists"
 import { NewsStrip } from "@/components/news-strip"
+import { CompareStrip } from "@/components/compare-strip"
+import { COMPARISONS } from "@/lib/comparisons"
 
 export const revalidate = 120
 
@@ -235,6 +237,14 @@ export default async function HomePage({ searchParams }: Props) {
           <CapTiles tiles={topCompanies} />
         </Section>
 
+        <Section title="Top ETFs" sub="Diversified funds tracking indices and sectors.">
+          <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {etfs.map((s) => (
+              <StockCard key={s.symbol} s={s} />
+            ))}
+          </div>
+        </Section>
+
         <Section
           title={`Popular ${region === "eu" ? "in Europe" : "on Invest"}`}
           sub={region === "eu" ? "Leading European names (US-listed)." : "The most-watched names right now."}
@@ -242,12 +252,10 @@ export default async function HomePage({ searchParams }: Props) {
           <PopularGrid stocks={stocks} />
         </Section>
 
-        <Section title="Top ETFs" sub="Diversified funds tracking indices and sectors.">
-          <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {etfs.map((s) => (
-              <StockCard key={s.symbol} s={s} />
-            ))}
-          </div>
+        {/* No /compare index page exists, so this section links straight to the
+            pairs rather than to a hub that would 404. */}
+        <Section title="Head to head" sub="Two companies, side by side — the way most people actually choose.">
+          <CompareStrip pairs={COMPARISONS.slice(0, 6)} />
         </Section>
 
         {news.length > 0 && (
