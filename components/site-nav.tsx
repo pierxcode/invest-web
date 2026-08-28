@@ -15,19 +15,20 @@ import {
   IconLeaderboard,
   IconLearn,
   IconPortfolio,
-  IconAdvisor,
 } from "@/components/nav-icons"
 
 const APP_STORE = "https://apps.apple.com/us/app/invest-stock-simulator/id6761500263"
 
-// Feed and News are off the nav: the feed's AI investors read as a novelty
-// rather than a reason to return, and News was the least reliable tab. The
-// useful part of News survives as the headlines strip on the home page.
-// Teachers takes a slot because Classroom is the one commercial audience.
+// Feed, News and Advisor are off the nav. The feed's AI investors read as a
+// novelty rather than a reason to return; News was the least reliable tab; and
+// Advisor was a locked upsell — a nav slot that could only disappoint, since
+// every visitor who clicked it hit a paywall for something not yet shipped.
+// The useful part of News survives as the headlines strip on the home page,
+// and the advisor is now sold where it can actually be bought: the University
+// plan on the teachers page. Teachers takes the freed slot.
 const NAV = [
   { href: "/", label: "Markets", Icon: IconMarkets },
   { href: "/portfolio", label: "Portfolio", Icon: IconPortfolio },
-  { href: "/advisor", label: "Advisor", Icon: IconAdvisor },
   { href: "/leaderboard", label: "Leaderboard", Icon: IconLeaderboard },
   { href: "/learn", label: "Learn", Icon: IconLearn },
   { href: "/stock-market-simulator-for-universities", label: "Teachers", Icon: GraduationCap },

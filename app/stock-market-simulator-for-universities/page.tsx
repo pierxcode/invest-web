@@ -326,6 +326,7 @@ export default function UniversitiesGuide() {
                 <ul className="mt-4 space-y-2 text-sm text-muted-foreground">
                   {[
                     "Everything in Classroom, for up to 1,000 students",
+                    "AI investing advisor for every student — portfolio-aware, in plain English",
                     "Unlimited leagues for multiple courses & cohorts",
                     "Instructor dashboard to track participation",
                     "Priority support and onboarding help",
