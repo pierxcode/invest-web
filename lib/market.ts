@@ -246,3 +246,24 @@ export function sentimentFrom(stocks: MarketStock[]): number {
   const score = 50 + (upFrac - 0.5) * 80 + Math.max(-15, Math.min(15, avg * 6))
   return Math.round(Math.max(2, Math.min(98, score)))
 }
+
+/**
+ * Prices and day-change only — one snapshot request for the whole list, with no
+ * per-symbol aggregate calls. Use this where a sparkline isn't rendered
+ * (sector shortlists, cap rows) so extra sections don't cost a request each.
+ */
+export async function getQuotes(defs: StockDef[]): Promise<MarketStock[]> {
+  const snap = await fetchSnapshot(defs.map((d) => d.symbol))
+  return defs.map((d) => {
+    const s = snap[d.symbol]
+    const price = [s?.lastTrade?.p, s?.day?.c, s?.prevDay?.c].find((v) => v != null && v > 0) ?? null
+    return {
+      symbol: d.symbol,
+      name: d.name,
+      desc: d.desc,
+      price,
+      changePercent: s?.todaysChangePerc ?? null,
+      spark: [],
+    }
+  })
+}

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { Home, Newspaper } from "lucide-react"
+import { Home, GraduationCap } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { usePortfolio } from "@/lib/store/portfolio"
 import { useAvatar } from "@/lib/store/avatar"
@@ -15,20 +15,22 @@ import {
   IconLeaderboard,
   IconLearn,
   IconPortfolio,
-  IconNews,
   IconAdvisor,
 } from "@/components/nav-icons"
 
 const APP_STORE = "https://apps.apple.com/us/app/invest-stock-simulator/id6761500263"
 
+// Feed and News are off the nav: the feed's AI investors read as a novelty
+// rather than a reason to return, and News was the least reliable tab. The
+// useful part of News survives as the headlines strip on the home page.
+// Teachers takes a slot because Classroom is the one commercial audience.
 const NAV = [
-  { href: "/feed", label: "Feed", Icon: Newspaper },
+  { href: "/", label: "Markets", Icon: IconMarkets },
   { href: "/portfolio", label: "Portfolio", Icon: IconPortfolio },
-  { href: "/market", label: "Markets", Icon: IconMarkets },
-  { href: "/news", label: "News", Icon: IconNews },
   { href: "/advisor", label: "Advisor", Icon: IconAdvisor },
   { href: "/leaderboard", label: "Leaderboard", Icon: IconLeaderboard },
   { href: "/learn", label: "Learn", Icon: IconLearn },
+  { href: "/stock-market-simulator-for-universities", label: "Teachers", Icon: GraduationCap },
 ]
 
 export function SiteNav() {
@@ -55,7 +57,10 @@ export function SiteNav() {
         {/* Center — nav links */}
         <nav className="flex items-center gap-0.5 text-sm sm:gap-1">
           {nav.map(({ href, label, Icon }) => {
-            const active = pathname === href || pathname.startsWith(href + "/")
+            // "/" matches every path under startsWith, so home is active only
+            // on an exact match.
+            const active =
+              href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/")
             return (
               <Link
                 key={href}

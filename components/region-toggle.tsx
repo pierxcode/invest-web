@@ -15,7 +15,7 @@ export function RegionToggle({ region }: { region: string }) {
         <button
           key={k}
           type="button"
-          onClick={() => router.push(`/market?region=${k}`)}
+          onClick={() => router.push(`/?region=${k}`)}
           className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
             region === k ? "bg-white text-black" : "text-muted-foreground hover:text-foreground"
           }`}
