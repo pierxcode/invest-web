@@ -61,7 +61,7 @@ function MillionMoment({ onDone }: { onDone: () => void }) {
 
     const cx = box.width / 2
     const cy = box.height / 2
-    const BLUES = ["#0a84ff", "#007aff", "#4da3ff", "#64d2ff", "#2997ff", "#8fd0ff", "#0060df"]
+    const BLUES = ["#4da3ff", "#64d2ff", "#8fd0ff", "#b9e4ff", "#2997ff", "#0a84ff", "#e6f4ff"]
     const parts = Array.from({ length: 620 }, () => {
       const a = Math.random() * Math.PI * 2
       const sp = 1.6 + Math.pow(Math.random(), 0.55) * 15.5
@@ -70,7 +70,7 @@ function MillionMoment({ onDone }: { onDone: () => void }) {
         y: cy,
         vx: Math.cos(a) * sp,
         vy: Math.sin(a) * sp,
-        s: 0.7 + Math.random() * 0.9,
+        s: 1.0 + Math.random() * 1.3,
         c: BLUES[Math.floor(Math.random() * BLUES.length)],
         life: 0.7 + Math.random() * 0.5,
       }
@@ -93,9 +93,12 @@ function MillionMoment({ onDone }: { onDone: () => void }) {
         p.life -= 0.0092 * (dt / 16)
         ctx.globalAlpha = Math.max(0, Math.min(1, p.life))
         ctx.fillStyle = p.c
+        // Additive blending so overlapping pixels read as light, not paint.
+        ctx.globalCompositeOperation = "lighter"
         ctx.fillRect(p.x, p.y, p.s, p.s)
       }
       ctx.globalAlpha = 1
+      ctx.globalCompositeOperation = "source-over"
       if (alive) requestAnimationFrame(frame)
     }
     requestAnimationFrame(frame)
