@@ -7,8 +7,8 @@ import { getFinancials } from "./financials"
 import { computeRating } from "./rating"
 import { COMPANIES } from "./companies"
 import type { ChartPoint } from "./chart/engine"
+import { getBars, getDetails, getQuotesMap } from "@/lib/market/data"
 
-const API = process.env.POLYGON_API_KEY
 
 export interface StockSummary {
   symbol: string
@@ -25,45 +25,28 @@ export interface StockSummary {
   series: ChartPoint[] // ~1y of daily closes, downsampled (for compare charts)
 }
 
-async function fetchJson(url: string, revalidate: number): Promise<any | null> {
-  try {
-    const r = await fetch(url, { next: { revalidate } })
-    if (!r.ok) return null
-    return await r.json()
-  } catch {
-    return null
-  }
-}
-
 export async function getStockSummary(symbol: string): Promise<StockSummary | null> {
   const sym = symbol.toUpperCase()
   const company = COMPANIES.find((c) => c.symbol === sym)
 
-  const to = new Date().toISOString().slice(0, 10)
-  const from = new Date(Date.now() - 5 * 365 * 86400000).toISOString().slice(0, 10)
-
-  const [details, hist, snap, financials] = await Promise.all([
-    fetchJson(`https://api.polygon.io/v3/reference/tickers/${sym}?apiKey=${API}`, 3600),
-    fetchJson(`https://api.polygon.io/v2/aggs/ticker/${sym}/range/1/day/${from}/${to}?adjusted=true&sort=asc&limit=2000&apiKey=${API}`, 3600),
-    fetchJson(`https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers/${sym}?apiKey=${API}`, 60),
+  const [d, bars, quotes, financials] = await Promise.all([
+    getDetails(sym),
+    getBars(sym),
+    getQuotesMap([sym]),
     getFinancials(sym),
   ])
-
-  const d = details?.results
   if (!d && !company) return null
 
-  const bars: { t: number; c: number }[] = (hist?.results ?? []).filter((b: { c: number }) => b.c > 0)
   const closes: number[] = bars.map((b) => b.c)
   const lastClose = closes.length ? closes[closes.length - 1] : null
-  const t = snap?.ticker
-  const live = [t?.lastTrade?.p, t?.min?.c, t?.day?.c, t?.prevDay?.c].find((v: unknown) => typeof v === "number" && (v as number) > 0) as number | undefined
-  const price = live ?? lastClose
+  const quote = quotes[sym]
+  const price = quote?.price ?? lastClose
 
-  // Day change: live vs last close, else last two closes.
-  let changePct: number | null = null
-  if (price != null) {
-    const base = live && live !== lastClose ? lastClose : closes.length >= 2 ? closes[closes.length - 2] : null
-    if (base && base > 0) changePct = ((price - base) / base) * 100
+  // Day change: from the quote, else the last two stored closes.
+  let changePct: number | null = quote?.changePct ?? null
+  if (changePct == null && price != null && closes.length >= 2) {
+    const base = closes[closes.length - 2]
+    if (base > 0) changePct = ((price - base) / base) * 100
   }
 
   // 1-year return.

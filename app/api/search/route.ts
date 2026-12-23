@@ -1,21 +1,13 @@
 import { NextResponse } from "next/server"
+import { searchTickers } from "@/lib/market/data"
+import { COMPANIES } from "@/lib/companies"
 
-// Ticker search via Polygon reference tickers (name or symbol).
-
-const API = process.env.POLYGON_API_KEY
+// Ticker search by name or symbol over the stored ticker list (no API call per
+// keystroke). Falls back to the curated company list until the list is synced.
 
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams.get("q")?.trim()
-  if (!API || !q || q.length < 1) return NextResponse.json({ results: [] })
-  try {
-    const r = await fetch(
-      `https://api.polygon.io/v3/reference/tickers?search=${encodeURIComponent(q)}&active=true&market=stocks&limit=8&apiKey=${API}`,
-      { next: { revalidate: 3600 } }
-    )
-    const j = (await r.json()) as { results?: { ticker: string; name: string }[] }
-    const results = (j.results ?? []).map((t) => ({ symbol: t.ticker, name: t.name }))
-    return NextResponse.json({ results })
-  } catch {
-    return NextResponse.json({ results: [] })
-  }
+  if (!q) return NextResponse.json({ results: [] })
+  const results = await searchTickers(q, 8, COMPANIES)
+  return NextResponse.json({ results })
 }

@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { Resend } from 'resend'
 import { createClient } from '@supabase/supabase-js'
 import { renderBriefingEmail } from './template'
+import { getBarsMany, getPriceMap } from '@/lib/market/data'
 
 // ─── Config ────────────────────────────────────────────────────────────────
 
-const POLYGON_KEY = process.env.POLYGON_API_KEY ?? ''
 const CLAUDE_KEY = process.env.CLAUDE_API_KEY ?? ''
 const STARTING_BALANCE = 1_000_000
 
@@ -175,42 +175,20 @@ async function fetchUsersWithPortfolios(db: ReturnType<typeof supabaseAdmin>): P
 // ─── Market data ──────────────────────────────────────────────────────────────
 
 async function fetchPrices(symbols: string[]): Promise<Record<string, number>> {
-  const chunks = chunkArray(symbols, 100)
-  const prices: Record<string, number> = {}
-  for (const chunk of chunks) {
-    const tickers = chunk.join(',')
-    try {
-      const res = await fetch(
-        `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${tickers}&apiKey=${POLYGON_KEY}`
-      )
-      const json = await res.json()
-      for (const t of json.tickers ?? []) {
-        prices[t.ticker] = t.day?.c ?? t.prevDay?.c ?? 0
-      }
-    } catch {/* silent — averageCost is the fallback */}
-  }
-  return prices
+  return getPriceMap(symbols)
 }
 
+// Change over the last five sessions for a fixed watch list.
 async function fetchWeeklyMovers(): Promise<Array<{ symbol: string; name: string; changePct: number }>> {
   const watchList = ['AAPL','MSFT','NVDA','GOOGL','AMZN','META','TSLA','NFLX','AMD','JPM','SPY','QQQ']
-  try {
-    const tickers = watchList.join(',')
-    const res = await fetch(
-      `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${tickers}&apiKey=${POLYGON_KEY}`
-    )
-    const json = await res.json()
-    return (json.tickers ?? []).map((t: Record<string, unknown>) => {
-      const day = t.day as Record<string, number> | undefined
-      const prev = t.prevDay as Record<string, number> | undefined
-      const close = day?.c ?? 0
-      const open = prev?.c ?? close
-      const changePct = open > 0 ? ((close - open) / open) * 100 : 0
-      return { symbol: t.ticker as string, name: t.ticker as string, changePct }
-    })
-  } catch {
-    return []
-  }
+  const bars = await getBarsMany(watchList, 6)
+  return watchList.flatMap((symbol) => {
+    const series = bars[symbol] ?? []
+    if (series.length < 2) return []
+    const first = series[0].c
+    const last = series[series.length - 1].c
+    return [{ symbol, name: symbol, changePct: first > 0 ? ((last - first) / first) * 100 : 0 }]
+  })
 }
 
 async function fetchNewsHeadlines(): Promise<string[]> {

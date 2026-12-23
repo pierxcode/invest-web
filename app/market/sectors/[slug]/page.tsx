@@ -9,6 +9,7 @@ import {
 import { INDUSTRIES, getIndustry } from "@/lib/industries"
 import { getStocks, sentimentFrom } from "@/lib/market"
 import { getLiveCaps } from "@/lib/market-caps"
+import { getBars } from "@/lib/market/data"
 import { compareSlug } from "@/lib/comparisons"
 import { SiteNav } from "@/components/site-nav"
 import { CompanyLogo } from "@/components/company-logo"
@@ -16,7 +17,6 @@ import { CompanyLogo } from "@/components/company-logo"
 export const revalidate = 300
 
 const BASE = "https://stocksimulator.io"
-const API = process.env.POLYGON_API_KEY
 
 const ICONS: Record<string, typeof Cpu> = {
   cpu: Cpu, health: HeartPulse, shield: ShieldCheck, flask: FlaskConical, zap: Zap, bank: Landmark,
@@ -48,26 +48,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-// Sector performance from the proxy ETF's daily history.
+// Sector performance from the proxy ETF's stored daily closes.
 async function getProxyPerf(symbol: string): Promise<{ r1m: number | null; r6m: number | null; r1y: number | null }> {
-  try {
-    const to = new Date().toISOString().slice(0, 10)
-    const from = new Date(Date.now() - 400 * 86400000).toISOString().slice(0, 10)
-    const r = await fetch(
-      `https://api.polygon.io/v2/aggs/ticker/${symbol}/range/1/day/${from}/${to}?adjusted=true&sort=asc&limit=400&apiKey=${API}`,
-      { next: { revalidate: 3600 } }
-    )
-    const closes: number[] = ((await r.json())?.results ?? []).map((b: { c: number }) => b.c).filter((c: number) => c > 0)
-    const ret = (days: number) => {
-      if (closes.length <= days) return null
-      const past = closes[closes.length - 1 - days]
-      const last = closes[closes.length - 1]
-      return past > 0 ? ((last - past) / past) * 100 : null
-    }
-    return { r1m: ret(21), r6m: ret(126), r1y: ret(252) }
-  } catch {
-    return { r1m: null, r6m: null, r1y: null }
+  const closes = (await getBars(symbol)).map((b) => b.c)
+  const ret = (days: number) => {
+    if (closes.length <= days) return null
+    const past = closes[closes.length - 1 - days]
+    const last = closes[closes.length - 1]
+    return past > 0 ? ((last - past) / past) * 100 : null
   }
+  return { r1m: ret(21), r6m: ret(126), r1y: ret(252) }
 }
 
 function fmtCap(b: number) {
