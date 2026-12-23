@@ -400,6 +400,7 @@ export async function runSync(opts: SyncOptions): Promise<SyncReport> {
                   label: fy ? `${fp} '${fy}` : fp,
                   revenue: typeof rev === "number" ? rev : null,
                   eps: typeof eps === "number" ? eps : null,
+                  netIncome: typeof inc.net_income_loss?.value === "number" ? inc.net_income_loss.value : null,
                 }
               })
               .filter((p) => p.revenue != null || p.eps != null)

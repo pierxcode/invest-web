@@ -10,7 +10,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test lib/market/*.test.ts"
+    "test": "tsx --test lib/market/*.test.ts lib/pro/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.0",
