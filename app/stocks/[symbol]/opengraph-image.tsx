@@ -1,31 +1,17 @@
 import { ImageResponse } from "next/og"
+import { getDetails, getQuotesMap } from "@/lib/market/data"
+import { COMPANIES } from "@/lib/companies"
 
 export const size = { width: 1200, height: 630 }
 export const contentType = "image/png"
 export const alt = "Stock on Invest"
-
-const API = process.env.POLYGON_API_KEY
+export const revalidate = 3600
 
 async function getData(symbol: string) {
-  let name = symbol
-  let price: number | null = null
-  let changePct: number | null = null
-  try {
-    const d = await fetch(`https://api.polygon.io/v3/reference/tickers/${symbol}?apiKey=${API}`, { next: { revalidate: 3600 } })
-    name = (await d.json())?.results?.name ?? symbol
-  } catch {}
-  try {
-    const to = new Date().toISOString().slice(0, 10)
-    const from = new Date(Date.now() - 12 * 86_400_000).toISOString().slice(0, 10)
-    const r = await fetch(`https://api.polygon.io/v2/aggs/ticker/${symbol}/range/1/day/${from}/${to}?adjusted=true&sort=asc&limit=12&apiKey=${API}`, { next: { revalidate: 1800 } })
-    const res = (await r.json())?.results as { c: number }[] | undefined
-    if (res && res.length) {
-      price = res[res.length - 1].c
-      const prev = res.length >= 2 ? res[res.length - 2].c : null
-      if (prev) changePct = ((price - prev) / prev) * 100
-    }
-  } catch {}
-  return { name, price, changePct }
+  const [details, quotes] = await Promise.all([getDetails(symbol), getQuotesMap([symbol])])
+  const name = details?.name ?? COMPANIES.find((c) => c.symbol === symbol)?.name ?? symbol
+  const q = quotes[symbol]
+  return { name, price: q?.price ?? null, changePct: q?.changePct ?? null }
 }
 
 export default async function Image(props: { params: Promise<{ symbol: string }> }) {

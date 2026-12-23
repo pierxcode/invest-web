@@ -8,12 +8,16 @@ import { CompanyLogo } from '@/components/company-logo'
 import { RecentlyViewedRecorder } from '@/components/recently-viewed'
 import { getFinancials } from '@/lib/financials'
 import { getPopular } from '@/lib/market'
+import { getBars, getDetails, getQuotesMap, quotesDate } from '@/lib/market/data'
 import { getTickerNews, timeAgo } from '@/lib/news'
 import { computeRating } from '@/lib/rating'
 import { COMPANIES } from '@/lib/companies'
 import { COMPARISONS, compareSlug } from '@/lib/comparisons'
 import { topTradersFor } from '@/lib/leaders'
 import { RatingCard } from './RatingCard'
+
+// Prices are end of day, so re-render at most every 15 minutes.
+export const revalidate = 900
 
 // Pre-render the largest ~120 companies at build; every other ticker (the long
 // tail of the 500 + anything searched) renders on demand and is then cached
@@ -52,71 +56,11 @@ interface PageProps {
   params: Promise<{ symbol: string }>
 }
 
-// ─── Polygon data fetchers ────────────────────────────────────────────────────
-
-const API = process.env.POLYGON_API_KEY
+// ─── Data (synced market store, see lib/market) ──────────────────────────────
 
 async function getTickerDetails(symbol: string): Promise<TickerDetails | null> {
-  try {
-    const r = await fetch(`https://api.polygon.io/v3/reference/tickers/${symbol}?apiKey=${API}`, {
-      next: { revalidate: 3600 },
-    })
-    const json = await r.json()
-    return json.results ?? null
-  } catch { return null }
-}
-
-async function getPrevClose(symbol: string): Promise<DayAgg | null> {
-  try {
-    const r = await fetch(
-      `https://api.polygon.io/v2/aggs/ticker/${symbol}/prev?adjusted=true&apiKey=${API}`,
-      { next: { revalidate: 300 } }
-    )
-    const json = await r.json()
-    return json.results?.[0] ?? null
-  } catch { return null }
-}
-
-async function getCandles(symbol: string): Promise<DayAgg[]> {
-  try {
-    const to = new Date().toISOString().slice(0, 10)
-    const from = new Date(Date.now() - 35 * 86400000).toISOString().slice(0, 10)
-    const r = await fetch(
-      `https://api.polygon.io/v2/aggs/ticker/${symbol}/range/1/day/${from}/${to}?adjusted=true&sort=asc&limit=30&apiKey=${API}`,
-      { next: { revalidate: 3600 } }
-    )
-    const json = await r.json()
-    return json.results ?? []
-  } catch { return [] }
-}
-
-// Longer daily history (~5y) for the interactive chart's timeframe tabs.
-async function getHistory(symbol: string): Promise<DayAgg[]> {
-  try {
-    const to = new Date().toISOString().slice(0, 10)
-    const from = new Date(Date.now() - 5 * 365 * 86400000).toISOString().slice(0, 10)
-    const r = await fetch(
-      `https://api.polygon.io/v2/aggs/ticker/${symbol}/range/1/day/${from}/${to}?adjusted=true&sort=asc&limit=2000&apiKey=${API}`,
-      { next: { revalidate: 3600 } }
-    )
-    const json = await r.json()
-    return json.results ?? []
-  } catch { return [] }
-}
-
-// Live price snapshot (as of right now) to extend the chart line to the current quote.
-async function getSnapshot(symbol: string): Promise<number | null> {
-  try {
-    const r = await fetch(
-      `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers/${symbol}?apiKey=${API}`,
-      { next: { revalidate: 30 } }
-    )
-    if (!r.ok) return null
-    const j = await r.json()
-    const t = j.ticker
-    const cands = [t?.lastTrade?.p, t?.min?.c, t?.day?.c, t?.prevDay?.c]
-    return cands.find((v) => typeof v === 'number' && v > 0) ?? null
-  } catch { return null }
+  const d = await getDetails(symbol)
+  return d ? { ticker: symbol, ...d } : null
 }
 
 // ─── Formatters ───────────────────────────────────────────────────────────────
@@ -169,45 +113,60 @@ export default async function StockPage({ params }: PageProps) {
   const { symbol: raw } = await params
   const symbol = raw.toUpperCase()
 
-  const [detailsRaw, prevClose, candles, history, livePrice, financials, popular, news] = await Promise.all([
+  const [detailsRaw, bars, quotes, quoteDate, financials, popular, news] = await Promise.all([
     getTickerDetails(symbol),
-    getPrevClose(symbol),
-    getCandles(symbol),
-    getHistory(symbol),
-    getSnapshot(symbol),
+    getBars(symbol),
+    getQuotesMap([symbol]),
+    quotesDate(),
     getFinancials(symbol),
     getPopular(),
     getTickerNews(symbol, 5),
   ])
 
-  // Resilient fallback: for a known top-100 company, render with the curated
-  // name/market-cap even if the live API hiccups (so a rate-limited build or a
-  // transient outage never bakes in a 404). Unknown symbols still 404.
+  // Resilient fallback: for a known top company, render with the curated
+  // name/market-cap even before its details are synced (so an empty store never
+  // bakes in a 404). Unknown symbols still 404 unless we at least have a price.
   const company = COMPANIES.find((c) => c.symbol === symbol)
+  const quote = quotes[symbol]
   const details: TickerDetails | null =
-    detailsRaw ?? (company ? { ticker: symbol, name: company.name, market_cap: company.cap * 1e9 } : null)
+    detailsRaw ??
+    (company
+      ? { ticker: symbol, name: company.name, market_cap: company.cap * 1e9 }
+      : quote
+        ? { ticker: symbol, name: symbol }
+        : null)
 
   if (!details) notFound()
 
-  // ── Price + day-change (robust across Polygon plan limits) ───────────────────
-  const closes = (history.length ? history : candles).map((c) => c.c).filter((c) => c > 0)
+  // ── Price + day-change ───────────────────────────────────────────────────────
+  // Daily closes for the chart (up to two years); the quote adds the latest
+  // session's open/high/low/volume.
+  const history: DayAgg[] = bars.map((b) => ({ o: b.c, h: b.c, l: b.c, c: b.c, v: 0, t: b.t }))
+  const candles = history.slice(-24)
+  const closes = history.map((c) => c.c)
   const lastClose = closes.length ? closes[closes.length - 1] : undefined
   const prevDayClose = closes.length >= 2 ? closes[closes.length - 2] : undefined
-  const hasLive = livePrice != null && livePrice > 0
-  const price = hasLive ? livePrice : lastClose
-  const baseline = hasLive && livePrice !== lastClose ? lastClose : prevDayClose
-  const dayChange = price != null && baseline != null ? price - baseline : undefined
-  const dayChangePct = dayChange != null && baseline ? (dayChange / baseline) * 100 : undefined
+  const hasLive = quote?.live === true
+  const price = quote?.price ?? lastClose
+  const baseline = quote?.prevClose ?? (quote ? undefined : prevDayClose)
+  const dayChangePct = quote?.changePct ?? (price != null && baseline ? ((price - baseline) / baseline) * 100 : undefined)
+  const dayChange =
+    price != null && dayChangePct != null ? price - price / (1 + dayChangePct / 100) : undefined
   const isUp = (dayChangePct ?? 0) >= 0
+  const priceAsOf = quoteDate
+    ? new Date(quoteDate + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    : null
 
-  const lastBar = history.length ? history[history.length - 1] : prevClose
+  const lastBar: Partial<DayAgg> | undefined = quote
+    ? { h: quote.high ?? undefined, l: quote.low ?? undefined, v: quote.volume ?? undefined }
+    : undefined
   const slimCandles = candles.map((c) => ({ c: c.c, t: c.t }))
 
-  // 52-week range (from daily history — always available).
+  // 52-week range (from daily closes).
   const yearAgo = Date.now() - 365 * 86400000
   const yrBars = history.filter((c) => c.t >= yearAgo)
-  const hi52 = yrBars.length ? Math.max(...yrBars.map((c) => c.h ?? c.c)) : undefined
-  const lo52 = yrBars.length ? Math.min(...yrBars.map((c) => c.l ?? c.c)) : undefined
+  const hi52 = yrBars.length ? Math.max(...yrBars.map((c) => c.c)) : undefined
+  const lo52 = yrBars.length ? Math.min(...yrBars.map((c) => c.c)) : undefined
 
   // Fundamentals (TTM) from quarterly financials — only shown when computable.
   const epsSeq = financials.map((f) => f.eps).filter((v): v is number => v != null)
@@ -673,7 +632,7 @@ export default async function StockPage({ params }: PageProps) {
                 <div className="sticky top-20">
                   <BuyPanel symbol={symbol} name={details.name} exchange={details.primary_exchange} price={price} isUp={isUp} dayChangePct={dayChangePct} />
                   <p className="mt-3 px-1 text-center text-[11px] text-muted-foreground/60">
-                    Prices via Polygon · {hasLive ? 'live quote' : 'last close'}
+                    Prices via Massive · {hasLive ? 'delayed quote' : priceAsOf ? `close of ${priceAsOf}` : 'last close'}
                   </p>
                 </div>
               </aside>

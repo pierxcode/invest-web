@@ -1,9 +1,9 @@
 import type { ChartPoint } from "@/lib/chart/engine"
 
-// Server-side market data for the collection page. Uses Polygon (same source as
-// the stock page), with Next fetch caching so we don't hammer the API.
+import { getBarsMany, getQuotesMap } from "@/lib/market/data"
 
-const API = process.env.POLYGON_API_KEY
+// Server-side market data for the collection pages. Reads the synced store
+// (lib/market), so rendering a page never spends a rate-limited API call.
 
 export interface MarketStock {
   symbol: string
@@ -53,57 +53,13 @@ const POPULAR: StockDef[] = [
   { symbol: "COIN", name: "Coinbase", desc: "The largest US cryptocurrency exchange." },
 ]
 
-interface SnapshotTicker {
-  ticker: string
-  todaysChangePerc?: number
-  day?: { c?: number }
-  prevDay?: { c?: number }
-  lastTrade?: { p?: number }
-}
-
-async function fetchSnapshot(symbols: string[]): Promise<Record<string, SnapshotTicker>> {
-  if (!API) return {}
-  try {
-    const r = await fetch(
-      `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${symbols.join(",")}&apiKey=${API}`,
-      { next: { revalidate: 60 } }
-    )
-    if (!r.ok) return {}
-    const j = (await r.json()) as { tickers?: SnapshotTicker[] }
-    const map: Record<string, SnapshotTicker> = {}
-    for (const t of j.tickers ?? []) map[t.ticker] = t
-    return map
-  } catch {
-    return {}
-  }
-}
-
-async function fetchSpark(symbol: string): Promise<ChartPoint[]> {
-  if (!API) return []
-  const to = new Date()
-  const from = new Date(to.getTime() - 40 * 86_400_000)
-  const fmt = (d: Date) => d.toISOString().slice(0, 10)
-  try {
-    const r = await fetch(
-      `https://api.polygon.io/v2/aggs/ticker/${symbol}/range/1/day/${fmt(from)}/${fmt(to)}?adjusted=true&sort=asc&limit=40&apiKey=${API}`,
-      { next: { revalidate: 3600 } }
-    )
-    if (!r.ok) return []
-    const j = (await r.json()) as { results?: { t: number; c: number }[] }
-    return (j.results ?? []).map((b) => ({ t: b.t, v: b.c }))
-  } catch {
-    return []
-  }
-}
-
 export interface Mover {
   symbol: string
   price: number | null
   changePercent: number | null
 }
 
-// Universe to rank for movers. Aggregates-derived (the gainers/losers snapshot
-// endpoints return nothing on limited plans), so this always works.
+// Universe to rank for movers.
 const MOVER_UNIVERSE: StockDef[] = [
   ...POPULAR,
   { symbol: "SMCI", name: "Super Micro" },
@@ -136,29 +92,20 @@ export async function getMovers(region: Region = "us"): Promise<{ gainers: Mover
 
 export async function getStocks(defs: StockDef[]): Promise<MarketStock[]> {
   const symbols = defs.map((p) => p.symbol)
-  const [snap, sparks] = await Promise.all([fetchSnapshot(symbols), Promise.all(symbols.map(fetchSpark))])
+  // ~27 sessions, matching the old 40-calendar-day sparkline window.
+  const [quotes, bars] = await Promise.all([getQuotesMap(symbols), getBarsMany(symbols, 27)])
 
-  return defs.map((p, i) => {
-    const s = snap[p.symbol]
-    const spark = sparks[i] ?? []
-    const lastClose = spark.length ? spark[spark.length - 1].v : null
-    const prevClose = spark.length >= 2 ? spark[spark.length - 2].v : null
-
-    // Prefer the live snapshot; fall back to the latest daily close from the
-    // aggregates (the snapshot endpoint returns zeros when the market is closed
-    // or on limited plans — which is why every price was $0.00).
-    const snapPrice = [s?.lastTrade?.p, s?.day?.c, s?.prevDay?.c].find((v) => v != null && v > 0) ?? null
-    const price = snapPrice ?? lastClose
-
-    const snapChange = s?.todaysChangePerc
-    const changePercent =
-      snapChange != null && snapChange !== 0
-        ? snapChange
-        : price != null && prevClose && prevClose > 0
-          ? ((price - prevClose) / prevClose) * 100
-          : null
-
-    return { symbol: p.symbol, name: p.name, desc: p.desc, price, changePercent, spark }
+  return defs.map((p) => {
+    const q = quotes[p.symbol]
+    const spark: ChartPoint[] = (bars[p.symbol] ?? []).map((b) => ({ t: b.t, v: b.c }))
+    return {
+      symbol: p.symbol,
+      name: p.name,
+      desc: p.desc,
+      price: q?.price ?? null,
+      changePercent: q?.changePct ?? null,
+      spark,
+    }
   })
 }
 
@@ -248,22 +195,22 @@ export function sentimentFrom(stocks: MarketStock[]): number {
 }
 
 /**
- * Prices and day-change only — one snapshot request for the whole list, with no
- * per-symbol aggregate calls. Use this where a sparkline isn't rendered
- * (sector shortlists, cap rows) so extra sections don't cost a request each.
+ * Prices and day-change only, with no sparkline. Use this where a sparkline
+ * isn't rendered (sector shortlists, cap rows).
  */
 export async function getQuotes(defs: StockDef[]): Promise<MarketStock[]> {
-  const snap = await fetchSnapshot(defs.map((d) => d.symbol))
-  return defs.map((d) => {
-    const s = snap[d.symbol]
-    const price = [s?.lastTrade?.p, s?.day?.c, s?.prevDay?.c].find((v) => v != null && v > 0) ?? null
-    return {
-      symbol: d.symbol,
-      name: d.name,
-      desc: d.desc,
-      price,
-      changePercent: s?.todaysChangePerc ?? null,
-      spark: [],
-    }
-  })
+  const quotes = await getQuotesMap(defs.map((d) => d.symbol))
+  return defs.map((d) => ({
+    symbol: d.symbol,
+    name: d.name,
+    desc: d.desc,
+    price: quotes[d.symbol]?.price ?? null,
+    changePercent: quotes[d.symbol]?.changePct ?? null,
+    spark: [],
+  }))
 }
+
+/** Every symbol the market pages show, for the sync job's tracking list. */
+export const MARKET_SYMBOLS: string[] = [...WORLD, ...POPULAR, ...ETFS, ...MOVER_UNIVERSE, ...EU_POPULAR, ...EU_WORLD].map(
+  (d) => d.symbol
+)

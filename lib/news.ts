@@ -1,6 +1,7 @@
-// Market news via Polygon's reference news endpoint (same key as everything else).
+// Market news, read from the synced market store (one API call refreshes the
+// whole feed; per-ticker news is that same feed filtered by ticker).
 
-const API = process.env.POLYGON_API_KEY
+import { getNewsItems } from "@/lib/market/data"
 
 export interface NewsItem {
   id: string
@@ -14,59 +15,16 @@ export interface NewsItem {
   description?: string
 }
 
-interface RawNews {
-  id: string
-  title: string
-  publisher?: { name?: string; logo_url?: string }
-  article_url: string
-  published_utc: string
-  tickers?: string[]
-  image_url?: string
-  description?: string
-}
-
-function map(r: RawNews): NewsItem {
-  return {
-    id: r.id,
-    title: r.title,
-    publisher: r.publisher?.name ?? "Newswire",
-    publisherLogo: r.publisher?.logo_url,
-    url: r.article_url,
-    published: r.published_utc,
-    tickers: (r.tickers ?? []).slice(0, 4),
-    image: r.image_url,
-    description: r.description,
-  }
-}
-
 export async function getMarketNews(limit = 24): Promise<NewsItem[]> {
-  if (!API) return []
-  try {
-    const r = await fetch(
-      `https://api.polygon.io/v2/reference/news?order=desc&limit=${limit}&sort=published_utc&apiKey=${API}`,
-      { next: { revalidate: 300 } }
-    )
-    if (!r.ok) return []
-    const j = (await r.json()) as { results?: RawNews[] }
-    return (j.results ?? []).map(map)
-  } catch {
-    return []
-  }
+  return (await getNewsItems()).slice(0, limit).map((n) => ({ ...n, tickers: n.tickers.slice(0, 4) }))
 }
 
 export async function getTickerNews(symbol: string, limit = 6): Promise<NewsItem[]> {
-  if (!API) return []
-  try {
-    const r = await fetch(
-      `https://api.polygon.io/v2/reference/news?ticker=${symbol}&order=desc&limit=${limit}&sort=published_utc&apiKey=${API}`,
-      { next: { revalidate: 600 } }
-    )
-    if (!r.ok) return []
-    const j = (await r.json()) as { results?: RawNews[] }
-    return (j.results ?? []).map(map)
-  } catch {
-    return []
-  }
+  const sym = symbol.toUpperCase()
+  return (await getNewsItems())
+    .filter((n) => n.tickers.includes(sym))
+    .slice(0, limit)
+    .map((n) => ({ ...n, tickers: n.tickers.slice(0, 4) }))
 }
 
 export function timeAgo(iso: string): string {

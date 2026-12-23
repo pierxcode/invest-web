@@ -7,8 +7,8 @@
 import { getFinancials } from "./financials"
 import { computeRating } from "./rating"
 import { COMPANIES } from "./companies"
+import { getBars, getDetails, getQuotesMap } from "@/lib/market/data"
 
-const API = process.env.POLYGON_API_KEY
 const MARKET_BASELINE = 0.08 // long-run ~8% annual drift to pull projections toward
 
 export interface Forecast {
@@ -32,40 +32,22 @@ export interface Forecast {
   score: number
 }
 
-async function fjson(url: string, rev: number): Promise<any | null> {
-  try {
-    const r = await fetch(url, { next: { revalidate: rev } })
-    if (!r.ok) return null
-    return await r.json()
-  } catch {
-    return null
-  }
-}
-
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
 export async function getForecast(symbol: string): Promise<Forecast | null> {
   const sym = symbol.toUpperCase()
   const company = COMPANIES.find((c) => c.symbol === sym)
 
-  const to = new Date().toISOString().slice(0, 10)
-  const from = new Date(Date.now() - 5 * 365 * 86400000).toISOString().slice(0, 10)
-
-  const [details, hist, snap, financials] = await Promise.all([
-    fjson(`https://api.polygon.io/v3/reference/tickers/${sym}?apiKey=${API}`, 3600),
-    fjson(`https://api.polygon.io/v2/aggs/ticker/${sym}/range/1/day/${from}/${to}?adjusted=true&sort=asc&limit=2000&apiKey=${API}`, 3600),
-    fjson(`https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers/${sym}?apiKey=${API}`, 60),
+  const [d, bars, quotes, financials] = await Promise.all([
+    getDetails(sym),
+    getBars(sym),
+    getQuotesMap([sym]),
     getFinancials(sym),
   ])
-
-  const d = details?.results
   if (!d && !company) return null
 
-  const bars: { c: number; h?: number; l?: number; t: number }[] = (hist?.results ?? []).filter((b: { c: number }) => b.c > 0)
   const closes = bars.map((b) => b.c)
-  const t = snap?.ticker
-  const live = [t?.lastTrade?.p, t?.min?.c, t?.day?.c, t?.prevDay?.c].find((v: unknown) => typeof v === "number" && (v as number) > 0) as number | undefined
-  const price = live ?? (closes.length ? closes[closes.length - 1] : null)
+  const price = quotes[sym]?.price ?? (closes.length ? closes[closes.length - 1] : null)
 
   const name = d?.name ?? company?.name ?? sym
 
@@ -78,8 +60,8 @@ export async function getForecast(symbol: string): Promise<Forecast | null> {
   // 52-week range.
   const yearAgo = Date.now() - 365 * 86400000
   const yr = bars.filter((b) => b.t >= yearAgo)
-  const hi52 = yr.length ? Math.max(...yr.map((b) => b.h ?? b.c)) : null
-  const lo52 = yr.length ? Math.min(...yr.map((b) => b.l ?? b.c)) : null
+  const hi52 = yr.length ? Math.max(...yr.map((b) => b.c)) : null
+  const lo52 = yr.length ? Math.min(...yr.map((b) => b.c)) : null
 
   // Daily log returns → annualized drift + volatility.
   let expReturnPct: number | null = null

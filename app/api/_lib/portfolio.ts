@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { getPriceMap } from '@/lib/market/data'
 
 // ─── Server-side portfolio value (single source of truth) ────────────────────
 //
@@ -9,7 +10,6 @@ import { createClient } from '@supabase/supabase-js'
 // Both the weekly briefing and the scheduled portfolio refresh build on this so
 // the value formula lives in exactly one place per platform.
 
-const POLYGON_KEY = process.env.POLYGON_API_KEY ?? ''
 
 export function supabaseAdmin() {
   return createClient(
@@ -128,19 +128,5 @@ export async function fetchUsersWithPortfolios(
 // ─── Market data ───────────────────────────────────────────────────────────────
 
 export async function fetchPrices(symbols: string[]): Promise<Record<string, number>> {
-  const chunks = chunkArray(symbols, 100)
-  const prices: Record<string, number> = {}
-  for (const chunk of chunks) {
-    const tickers = chunk.join(',')
-    try {
-      const res = await fetch(
-        `https://api.polygon.io/v2/snapshot/locale/us/markets/stocks/tickers?tickers=${tickers}&apiKey=${POLYGON_KEY}`
-      )
-      const json = await res.json()
-      for (const t of json.tickers ?? []) {
-        prices[t.ticker] = t.day?.c ?? t.prevDay?.c ?? 0
-      }
-    } catch {/* silent — averageCost is the fallback */}
-  }
-  return prices
+  return getPriceMap(symbols)
 }

@@ -5,10 +5,11 @@ import {
   fetchPrices,
   hydratePortfolios,
 } from '../_lib/portfolio'
+import { syncMarketData } from '@/lib/market/run'
 
 // ─── Scheduled portfolio refresh ─────────────────────────────────────────────
 //
-// Recomputes every user's portfolio value from live prices and writes it to
+// Recomputes every user's portfolio value from the latest closing prices and writes it to
 // `profiles.portfolio_value`, so the leaderboard stays fresh even when the app
 // isn't open. Uses the shared server-side value module (same formula as the iOS
 // `PortfolioValue` selector). No schema change — it writes an existing column.
@@ -29,6 +30,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {
+    // Daily backstop for the market-data sync: pull the latest closes before
+    // valuing portfolios. Never fatal; the store keeps the previous closes.
+    let sync: unknown = null
+    try {
+      sync = await syncMarketData()
+    } catch (err) {
+      console.error('[refresh-portfolios] market sync failed:', err)
+    }
+
     const db = supabaseAdmin()
 
     const users = await fetchUsersWithPortfolios(db)
@@ -61,7 +71,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true, users: users.length, updated, failed })
+    return NextResponse.json({ ok: true, users: users.length, updated, failed, sync })
   } catch (err) {
     console.error('[refresh-portfolios]', err)
     return NextResponse.json({ error: String(err) }, { status: 500 })
