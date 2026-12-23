@@ -144,6 +144,7 @@ export interface StoredFinancialPeriod {
   label: string
   revenue: number | null
   eps: number | null
+  netIncome?: number | null
 }
 
 export interface MetaBlob {
